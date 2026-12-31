@@ -1,3 +1,4 @@
+import {buildReader,readerAssets} from './tools/reader-build.ts'
 import {createServer} from 'node:http'
 import {readFileSync,writeFileSync,mkdirSync,existsSync} from 'node:fs'
 import {stripTypeScriptTypes} from 'node:module'
@@ -14,13 +15,14 @@ const files:Record<string,string>={
  '/':'app/index.html','/style.css':'app/style.css','/main.ts':'app/main.ts','/core.ts':'app/core.ts','/sequence.ts':'app/sequence.ts','/platform.ts':'app/platform.ts','/themes.css':'app/themes.css',
  '/icons.js':'node_modules/lucide/dist/umd/lucide.min.js','/playlist.tsv':'referans/playlist.tsv'
 }
+for(const asset of readerAssets)files['/'+asset]='dist/reader/'+asset
 for(const b of lib.books)files['/cover/'+b.id]='assets/covers/'+b.id+'.jpg'
 const localTheme='.private/local-art/theme/'
 const art=['keep.jpg','wolf.png','steel.png','silver.png','aard.png','axii.png','igni.png','quen.png','yrden.png']
 const localArt=art.every(name=>existsSync(localTheme+name))
 for(const name of ['keep','base','gothic','quest','forest','noir','coast','paper'])files['/theme/'+name+'.jpg']='assets/theme/'+name+'.jpg'
 if(localArt)for(const name of art)files['/theme/'+name]=localTheme+name
-const types:Record<string,string>={html:'text/html',css:'text/css',js:'text/javascript',ts:'text/javascript',png:'image/png',jpg:'image/jpeg',tsv:'text/tab-separated-values'}
+const types:Record<string,string>={bcmap:'application/octet-stream',html:'text/html',css:'text/css',js:'text/javascript',ts:'text/javascript',png:'image/png',jpg:'image/jpeg',tsv:'text/tab-separated-values'}
 const locationFile='.private/place.json'
 function saved(){
   try {
@@ -42,7 +44,7 @@ export function makeServer(transport=player(),file=locationFile,answer?:Answer){
     const path=req.url??''
     const json=(body:unknown,status=200)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(body))}
     res.setHeader('Cache-Control','no-store')
-    res.setHeader('Content-Security-Policy',"default-src 'self'; media-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
+    res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' blob:; font-src 'self' blob: data:; media-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
     res.setHeader('Cross-Origin-Resource-Policy','same-origin')
     res.setHeader('X-Content-Type-Options','nosniff')
     if(req.headers.host!==address || (req.headers.origin && req.headers.origin!=='http://'+address))return json({},403)
@@ -52,6 +54,7 @@ export function makeServer(transport=player(),file=locationFile,answer?:Answer){
         if(path==='/status'){
           return json(await reading.status())
         }
+        if(readerAssets.includes(path.slice(1)))buildReader()
         if(!Object.hasOwn(files,path) || !existsSync(files[path]))return json({},404)
         const name=files[path],ext=name.split('.').pop()!
         res.setHeader('Content-Type',types[ext]+(ext==='jpg'?'':'; charset=utf-8'))

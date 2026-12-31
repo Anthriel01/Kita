@@ -9,7 +9,7 @@
 <main>
 <div class="landscape" aria-hidden="true"></div>
 <header><span class="brand"><img class="wolf" data-art="wolf" alt=""><i data-lucide="book-open"></i>Kıta</span>
-<div class="tools"><button class="plain" id="read" aria-label="Sayfayı seslendir" aria-pressed="false"><i data-lucide="audio-lines"></i><span id="voice-label">Seslendir</span></button>
+<div class="tools"><button id="readerOpen" class="plain" title="Dosya aç (Ctrl+O)" aria-label="Dosya aç"><i data-lucide="folder-open"></i><span>Dosya aç</span></button><input type="file" id="documentFile" hidden><button class="plain" id="read" aria-label="Sayfayı seslendir" aria-pressed="false"><i data-lucide="audio-lines"></i><span id="voice-label">Seslendir</span></button>
 <button id="ask" hidden class="plain"><i data-lucide="messages-square"></i>Okuma sohbeti</button>
 <button id="options" aria-label="Ayarlar"><i data-lucide="settings-2"></i></button></div></header>
 <section class="reader">
@@ -88,5 +88,33 @@
 <p class="note">Yalnızca gönderdiğinde sorunu, bu sayfadaki önceki sorularını ve bu sayfaya kadar en fazla 6 sayfanın metnini yerel sohbet bağlantısına gönderir.</p>
 <div class="actions"><button type="button" id="copy">Soruyu kopyala</button><button id="send">Sor</button></div></form>
 </div>
+</dialog>
+<dialog id="viewer" aria-label="Dosya okuyucu">
+<div class="folio-top">
+<button id="docOpen" aria-label="Başka dosya aç" title="Başka dosya aç"><i data-lucide="folder-open"></i></button>
+<div class="folio-name"><small id="docKind"></small><strong id="docName"></strong></div>
+<button id="docFind" aria-label="Sayfada ara" title="Sayfada ara"><i data-lucide="search"></i></button>
+<button id="docPrefs" aria-label="Okuma görünümü" title="Okuma görünümü">Aa</button>
+<button id="docClose" aria-label="Dosyayı kapat"><i data-lucide="x"></i></button>
+</div>
+<div id="docOptions" hidden>
+<div class="folio-zoom"><button id="docMinus" aria-label="Küçült">−</button><button id="docReset" title="Varsayılan boyut">100%</button><button id="docPlus" aria-label="Büyüt">+</button>
+<select id="docTone" aria-label="Okuma zemini"><option value="auto">Tema</option><option value="cream">Kâğıt</option><option value="night">Gece</option><option value="day">Gündüz</option></select></div>
+<label id="pdfTextLabel"><input type="checkbox" id="pdfText"> PDF metnini akışta oku</label>
+<label id="docLinkLabel"><input type="checkbox" id="docLink"><span id="docLinkTitle"></span></label>
+<button id="docForget">Kayıtlı konumu unut</button>
+</div>
+<form id="docSearch" hidden><input type="search" id="docQuery" placeholder="Sayfada ara" maxlength="120" aria-label="Arama"><output id="docMatches"></output><button aria-label="Sonraki eşleşme"><i data-lucide="arrow-down"></i></button></form>
+<div id="docNotice" role="status" hidden></div>
+<div id="docScroll" tabindex="0"><div id="docPage"></div></div>
+<div class="folio-bottom">
+<button id="docPrev" aria-label="Önceki sayfa"><i data-lucide="chevron-left"></i></button>
+<form id="docJump"><input id="docNumber" aria-label="Belge sayfası" type="number" inputmode="numeric" min="1"><span id="docCount"></span></form>
+<button id="docNext" aria-label="Sonraki sayfa"><i data-lucide="chevron-right"></i></button>
+<button id="docMark" aria-label="Ayraç ekle" title="Ayraç ekle"><i data-lucide="bookmark"></i></button>
+<button id="docMarked" aria-label="Ayraçlar"><i data-lucide="book-marked"></i></button>
+<button id="docMusic" aria-label="Müzik"><i data-lucide="music"></i></button>
+</div>
+<div id="docMarks" hidden></div>
 </dialog>
 </body></html>

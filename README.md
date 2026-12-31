@@ -10,6 +10,17 @@
 
 Kıta, Witcher kitaplarını okurken bulunduğun sahnenin atmosferine göre müzik önerir. Sekiz kitap, 526 sahne ve sekiz görsel tema içerir. Kitap metinleri ve müzik dosyaları dağıtılmaz. Bağımsız bir okuma aracıdır.
 
+## Dosya okuyucu
+
+Üstteki klasör düğmesiyle dosya aç. PC’de **Ctrl+O** veya sürükleyip bırakma, Android’de dosya yöneticisinden **Birlikte aç → Kıta** da kullanılabilir. Telefonunda Kıta listelenmezse dosyayı uygulamanın içinden seç.
+
+- PDF, EPUB, Markdown, TXT, HTML, DOCX, ODT, XLSX, PPTX, CBZ, görseller, tablolar ve kaynak kodu.
+- **Aa** menüsünden boyutu ve zemini değiştir. PDF’yi metin olarak da okuyabilirsin. Büyüteç açık sayfadaki sözcükleri bulur.
+- Aynı dosyayı yeniden seçince konum ve ayraçlar bu cihazda geri gelir. Dosya adı ve içeriği sunucuya gönderilmez.
+- Nota düğmesi ana ekrandaki müziği kontrol eder. Otomatik sayfa kapalıysa PDF için **Aa → seçili kitapla sayfayı eşle** seçeneği görünür. Yalnızca aynı baskı ve sayfa düzeninde etkinleştir.
+
+[Desteklenen biçimler, sınırlar ve gizlilik](docs/READER.md)
+
 ## Okuma ve müzik
 
 - Spotifast veya Spotify App Remote kullanırken parça bitince aynı atmosfere uygun başka bir parça seçilir. Şarkı bitişi sayfayı değiştirmez. **Başka parça** ile beklemeden değiştirebilirsin.

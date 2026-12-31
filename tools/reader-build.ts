@@ -1,0 +1,19 @@
+import {buildSync} from 'esbuild'
+import {mkdirSync,copyFileSync} from 'node:fs'
+import {pathToFileURL} from 'node:url'
+
+import {decoders,cmaps} from './reader-assets.ts'
+export {readerAssets} from './reader-assets.ts'
+let built=false
+export function buildReader(){
+  if(built)return
+  mkdirSync('dist/reader',{recursive:true})
+  buildSync({entryPoints:['app/reader.ts'],bundle:true,minify:true,format:'esm',platform:'browser',
+    target:'es2022',outfile:'dist/reader/reader.js',legalComments:'inline'})
+  copyFileSync('app/reader.css','dist/reader/reader.css')
+  for(const f of ['pdf','pdf.worker'])copyFileSync('node_modules/pdfjs-dist/legacy/build/'+f+'.min.mjs','dist/reader/'+f+'.js')
+  for(const f of cmaps)copyFileSync('node_modules/pdfjs-dist/cmaps/'+f,'dist/reader/'+f)
+  for(const f of decoders)copyFileSync('node_modules/pdfjs-dist/wasm/'+f,'dist/reader/'+f)
+  built=true
+}
+if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url)buildReader()

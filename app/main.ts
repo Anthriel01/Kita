@@ -199,7 +199,7 @@ async function control(action:'play'|'pause'){
     if(id===serial){busy=false;playing=false;drawPlayer('Tekrar dene');showError(e)}
   }
 }
-function go(n:number,id=place.book,force=false){
+function go(n:number,id=place.book,force=false,follow=false){
   const b=lib.books[id-1]
   if(!Number.isInteger(n)||n<b.start||n>b.end){draw();return}
   const old=scene()
@@ -215,9 +215,9 @@ function go(n:number,id=place.book,force=false){
   if(resumeSpeech)void speak()
   if(scene()!==old)restoreChoice()
   draw()
-  if(manual()){
+  if(manual()||(follow&&!playing&&!busy)){
     if(!mobile && changed)void request('bookmark',place).catch(showError)
-    drawPlayer('Uygulamada aç')
+    drawPlayer(manual()?'Uygulamada aç':names[provider])
     return
   }
   if(force||old!==scene()||(!playing&&!busy))void control('play')
@@ -238,7 +238,7 @@ $('toggle').onclick=()=>void control(playing?'pause':'play')
 $('prev').onclick=()=>go(locate(lib.scenes,{...place,page:scene().start-1})!.start)
 $('next').onclick=()=>go(scene().end+1)
 document.onkeydown=e=>{
-  if(panel.open||e.target===page||e.target===scrub||e.ctrlKey||e.altKey)return
+  if(panel.open||document.querySelector('#viewer[open]')||e.target===page||e.target===scrub||e.ctrlKey||e.altKey)return
   if(e.key==='ArrowRight')go(place.page+1)
   if(e.key==='ArrowLeft')go(place.page-1)
 }
@@ -444,6 +444,12 @@ function initSettings(){
   },1000)
 }
 initSettings()
+initDocuments({
+  book:()=>({title:book().title,first:book().start,last:book().end,timed:seconds>0}),
+  follow:n=>{if(!seconds&&place.page!==n)go(n,place.book,false,true)},
+  music:()=>button('toggle').click(),
+  status:()=>({playing,manual:manual(),name:track().title,provider:names[provider],error:$('error').textContent||''})
+})
 draw()
 drawPlayer(manual()?'Uygulamada aç':names[provider])
 void check()
@@ -453,3 +459,73 @@ window.addEventListener('pagehide',()=>{
   stopVoice()
   if(!mobile&&(playing||busy))navigator.sendBeacon('/pause',new Blob([JSON.stringify(place)],{type:'application/json'}))
 })
+// Keep the file picker synchronous on desktop, and load the reader only after selection.
+function initDocuments(host:import('./reader.ts').ReaderHost){
+  type Handle={name:string,size:number,id:string}
+  type Documents={
+    pick():Promise<Handle|{}>,pending():Promise<Handle|{}>,
+    read(data:{id:string,offset:number}):Promise<{data:string}>,
+    close(data:{id:string}):Promise<void>
+  }
+  const docs=(window as Window & {Capacitor?:{Plugins?:{Documents?:Documents}}}).Capacitor?.Plugins?.Documents
+  const input=$<HTMLInputElement>('documentFile'),viewer=$<HTMLDialogElement>('viewer')
+  const url='/reader.js'
+  let module:Promise<typeof import('./reader.ts')>|undefined
+  let opening=0
+  const report=(e:unknown)=>{
+    const target=viewer.open?'docNotice':'error'
+    $(target).hidden=false
+    set(target,e instanceof Error?e.message:'Dosya açılamadı.')
+  }
+  async function open(file:File,ticket=++opening){
+    if(!module){
+      const sheet=document.createElement('link')
+      sheet.rel='stylesheet';sheet.href='/reader.css'
+      const css=new Promise<void>((ok,fail)=>{sheet.onload=()=>ok();sheet.onerror=()=>fail(Error('Okuyucu yüklenemedi.'))})
+      document.head.append(sheet)
+      module=Promise.all([import(url),css]).then(([reader])=>reader).catch(e=>{module=undefined;sheet.remove();throw e})
+    }
+    const reader=await module
+    if(ticket!==opening)return
+    if(panel.open)panel.close()
+    stopVoice()
+    await reader.openDocument(file,host)
+  }
+  async function receive(pick:boolean){
+    if(!docs)return
+    const item=await (pick?docs.pick():docs.pending())
+    if(!('id' in item))return
+    const {id,name,size}=item,ticket=++opening
+    try{
+      if(size>80*1024*1024)throw Error('Dosya 80 MB sınırını aşıyor.')
+      const chunks:Blob[]=[]
+      for(let offset=0;offset<size;){
+        const {data}=await docs.read({id,offset})
+        if(ticket!==opening)return
+        const bytes=Uint8Array.from(atob(data),ch=>ch.charCodeAt(0))
+        if(!bytes.length||offset+bytes.length>size)throw Error('Dosya tam okunamadı.')
+        chunks.push(new Blob([bytes]))
+        offset+=bytes.length
+      }
+      await open(new File(chunks,name),ticket)
+    }finally{await docs.close({id})}
+  }
+  const choose=()=>{if(mobile&&docs)void receive(true).catch(report);else input.click()}
+  $('readerOpen').onclick=$('docOpen').onclick=choose
+  input.onchange=()=>{const f=input.files?.[0];input.value='';if(f)void open(f).catch(report)}
+  window.addEventListener('keydown',e=>{
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='o'){e.preventDefault();choose()}
+  })
+  window.addEventListener('dragover',e=>{if(e.dataTransfer?.types.includes('Files'))e.preventDefault()})
+  window.addEventListener('drop',e=>{
+    if(!e.dataTransfer?.types.includes('Files'))return
+    e.preventDefault()
+    const f=e.dataTransfer?.files[0]
+    if(f)void open(f).catch(report)
+  })
+  if(mobile&&docs){
+    const pending=()=>void receive(false).catch(report)
+    window.addEventListener('kita-document',pending)
+    pending()
+  }
+}

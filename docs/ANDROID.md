@@ -1,6 +1,6 @@
 # Kıta · Android
 
-[Güncel imzalı APK’yı indir](https://github.com/Anthriel01/adaptif-kitap-muzigi/releases/latest/download/Kita.apk). İlk açılışta Spotify bağlantısı seçilir. Telefon kendi başına çalışır. Bilgisayara veya PDF yüklemeye gerek yoktur. Kitaplar, bölümler ve müzik seçimleri uygulamadadır. PDF metni, kişisel liste dökümü ve ses dosyaları pakete girmez. PDF seslendirme yalnızca Windows sürümündedir.
+[Güncel imzalı APK’yı indir](https://github.com/Anthriel01/adaptif-kitap-muzigi/releases/latest/download/Kita.apk). İlk açılışta Spotify bağlantısı seçilir. Telefon kendi başına çalışır. Bilgisayara veya PDF yüklemeye gerek yoktur. Kitaplar, bölümler ve müzik seçimleri uygulamadadır. PDF metni, kişisel liste dökümü ve ses dosyaları pakete girmez. Yerel belgeleri üstteki klasör düğmesiyle açabilirsin. Sistem dosya seçicisi yalnızca seçtiğin dosyayı paylaşır. [Okuyucu ve sınırları](READER.md).
 
 ## Spotify App Remote
 
@@ -28,4 +28,4 @@ Kıta müzik indirmez. İstersen [Spotify'da çevrimdışı](https://support.spo
 
 Node.js 24, JDK 21, Android SDK 36 ile proje kökünde `npm ci` ve `npm run mobile` çalıştır. Gradle için `ANDROID_HOME` ve `JAVA_HOME` ayarlı olmalı. Sonra `android` klasöründe `.\gradlew.bat :app:assembleDebug` çalıştır. APK `app/build/outputs/apk/debug/app-debug.apk` konumunda oluşur. Debug paketi `com.anthriel.kita` kullanır. Yayın sürümü için `:app:assembleRelease` çalıştır ve APK’yı kendi yayın anahtarınla imzala. Ayarlarda gösterilen değerleri kullan. İmzayı değiştirdiğinde Dashboard'da SHA-1 kaydını güncelle.
 
-Uygulama [Capacitor Android](https://capacitorjs.com/docs/android) ve [Spotify App Remote](https://developer.spotify.com/personal/documentation/android) kullanır. SDK'nın 0.8.0 AAR dosyası, derleme sırasında resmi GitHub sürümünden alınır ve SHA-256 ile doğrulanır. Paketlenen web dosyaları sadece yerel arayüz, kitap/şarkı verileri, lisanslar ve tema görselleridir. `assets/theme` altındaki kaynaklar [görsel listesinde](ART.md) belirtilmiştir.
+Uygulama [Capacitor Android](https://capacitorjs.com/docs/android) ve [Spotify App Remote](https://developer.spotify.com/personal/documentation/android) kullanır. SDK'nın 0.8.0 AAR dosyası, derleme sırasında resmi GitHub sürümünden alınır ve SHA-256 ile doğrulanır. Paketlenen web dosyaları yerel arayüz, dosya okuyucu ve PDF işçisi, kitap/şarkı verileri, lisanslar ve tema görselleridir. `assets/theme` altındaki kaynaklar [görsel listesinde](ART.md) belirtilmiştir.

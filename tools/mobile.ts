@@ -23,7 +23,9 @@ const data=Object.fromEntries(['books','scenes','music'].map(f=>[f,JSON.parse(re
 data.books=data.books.map(({id,title,start,end}:Record<string,unknown>)=>({id,title,start,end}))
 writeFileSync(output+'library.json',JSON.stringify(data))
 // Reject stale files before Capacitor copies the entire web directory.
-const allowed=new Set(['index.html','core.js','main.js','platform.js','sequence.js','style.css','themes.css',
+import {readerAssets as readerFiles} from './reader-assets.ts'
+for(const file of readerFiles)cpSync('dist/reader/'+file,output+file)
+const allowed=new Set([...readerFiles,'index.html','core.js','main.js','platform.js','sequence.js','style.css','themes.css',
   'library.json','icons.js','NOTICE.txt','theme',...themes.map(t=>'theme/'+t+'.jpg')])
 for(const item of readdirSync(output,{recursive:true,withFileTypes:true})){
   const name=relative(output,join(item.parentPath,item.name)).replaceAll('\\','/')

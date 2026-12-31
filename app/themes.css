@@ -64,5 +64,5 @@ html:not([data-theme=witcher]) .brand .theme-symbol{display:block}
 .blades #rune{width:46px;flex:none}
 #another{color:var(--gold)}
 #connection{text-align:right}#error{overflow-wrap:anywhere}[data-theme=paper] #error{color:#813625}#settings{overscroll-behavior:contain}#apply{position:static}#apply:hover,#setup:hover,#send:hover{background:var(--accent);color:white}
-@media(max-width:520px){#voice-label,#ask span{display:none}.quick .plain{font-size:12px;gap:5px}.quick svg{width:16px}.quick{flex-wrap:wrap}.tools{gap:2px}#options{min-width:36px}.blades #rune{width:36px}.blades img{width:42%}[data-theme=witcher] .blades{height:50px}.reader{padding:22px 0}#jump{margin-top:18px}.player{padding:17px}.brand{gap:6px;font-size:26px}#connection{font-size:12px}}
+@media(max-width:520px){#voice-label,#ask span,#readerOpen span{display:none}.quick .plain{font-size:12px;gap:5px}.quick svg{width:16px}.quick{flex-wrap:wrap}.tools{gap:2px}#options{min-width:36px}.blades #rune{width:36px}.blades img{width:42%}[data-theme=witcher] .blades{height:50px}.reader{padding:22px 0}#jump{margin-top:18px}.player{padding:17px}.brand{gap:6px;font-size:26px}#connection{font-size:12px}}
 @media(pointer:coarse){button:hover:not(:disabled){color:inherit}.controls #toggle:hover:not(:disabled),#apply:hover:not(:disabled){color:var(--cta)}}

@@ -1,0 +1,264 @@
+package com.anthriel.kita
+
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.ContentResolver
+import android.content.Intent
+import android.net.Uri
+import android.os.Process
+import android.provider.OpenableColumns
+import android.util.Base64
+import androidx.activity.result.ActivityResult
+import com.getcapacitor.JSObject
+import com.getcapacitor.Plugin
+import com.getcapacitor.PluginCall
+import com.getcapacitor.PluginMethod
+import com.getcapacitor.annotation.ActivityCallback
+import com.getcapacitor.annotation.CapacitorPlugin
+import java.io.File
+import java.io.FileNotFoundException
+import java.io.RandomAccessFile
+import java.util.Locale
+import java.util.UUID
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicReference
+
+// Only the single document the user picked or opened with Kıta is read; no storage permission.
+@CapacitorPlugin(name = "Documents")
+class DocumentsPlugin : Plugin() {
+    private class Refused(message: String) : Exception(message)
+    private class Document(val file: File, val name: String, val size: Long)
+
+    private companion object {
+        const val MAX_BYTES = 80L * 1024 * 1024
+        const val CHUNK = 384 * 1024
+        const val MAX_OPEN = 3
+        val EXTENSIONS = setOf(
+            "pdf", "md", "markdown", "txt", "log", "csv", "tsv", "json", "xml", "html", "htm",
+            "epub", "docx", "odt", "xlsx", "pptx", "cbz", "jpg", "jpeg", "png", "webp", "gif",
+            "js", "mjs", "cjs", "jsx", "ts", "tsx", "py", "java", "kt", "kts", "c", "h", "cpp",
+            "hpp", "cc", "cs", "go", "rs", "rb", "php", "swift", "sh", "bat", "ps1", "sql", "css",
+            "scss", "less", "yaml", "yml", "toml", "ini", "cfg", "conf", "gradle", "lua", "dart",
+            "r", "vue", "svelte", "tex", "rst",
+        )
+        // For providers whose display name carries no usable extension.
+        val MIME_EXTENSIONS = mapOf(
+            "application/pdf" to "pdf",
+            "text/markdown" to "md",
+            "text/x-markdown" to "md",
+            "text/plain" to "txt",
+            "text/csv" to "csv",
+            "text/comma-separated-values" to "csv",
+            "text/tab-separated-values" to "tsv",
+            "application/json" to "json",
+            "application/xml" to "xml",
+            "text/xml" to "xml",
+            "text/html" to "html",
+            "application/xhtml+xml" to "html",
+            "application/epub+zip" to "epub",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document" to "docx",
+            "application/vnd.oasis.opendocument.text" to "odt",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" to "xlsx",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation" to "pptx",
+            "application/vnd.comicbook+zip" to "cbz",
+            "application/x-cbz" to "cbz",
+            "image/jpeg" to "jpg",
+            "image/png" to "png",
+            "image/webp" to "webp",
+            "image/gif" to "gif",
+        )
+    }
+
+    // One thread owns the open documents and keeps slow providers off the UI thread.
+    private val worker = Executors.newSingleThreadExecutor()
+    private val incoming = AtomicReference<Uri?>()
+    private val open = LinkedHashMap<String, Document>()
+    private var picking = false
+    private val folder get() = File(context.cacheDir, "documents")
+
+    override fun load() {
+        // Copies left behind by a killed process.
+        worker.execute { folder.deleteRecursively() }
+    }
+
+    override fun handleOnNewIntent(intent: Intent) {
+        super.handleOnNewIntent(intent)
+        if (intent.action != Intent.ACTION_VIEW) return
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        offer(intent.data ?: return)
+    }
+
+    override fun handleOnDestroy() {
+        worker.execute {
+            open.values.forEach { it.file.delete() }
+            open.clear()
+        }
+        worker.shutdown()
+    }
+
+    private fun offer(uri: Uri) {
+        incoming.set(uri)
+        bridge.triggerWindowJSEvent("kita-document")
+    }
+
+    @PluginMethod
+    fun pick(call: PluginCall) {
+        activity.runOnUiThread {
+            if (picking) {
+                call.reject("Dosya seçici zaten açık.")
+                return@runOnUiThread
+            }
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("*/*") // Many providers mislabel Markdown and code; checked after picking.
+            picking = true
+            try {
+                startActivityForResult(call, intent, "picked")
+            } catch (_: ActivityNotFoundException) {
+                picking = false
+                call.reject("Telefonda dosya seçici bulunamadı.")
+            }
+        }
+    }
+
+    @ActivityCallback
+    private fun picked(call: PluginCall?, result: ActivityResult) {
+        picking = false
+        val uri = if (result.resultCode == Activity.RESULT_OK) result.data?.data else null
+        // The WebView that asked is gone after a process restart; hand the file over via pending().
+        if (call == null || call.callbackId == PluginCall.CALLBACK_ID_DANGLING) {
+            if (uri != null) offer(uri)
+            return
+        }
+        if (uri == null) call.resolve(JSObject()) else worker.execute { deliver(call, uri) }
+    }
+
+    @PluginMethod
+    fun pending(call: PluginCall) {
+        worker.execute {
+            val uri = incoming.getAndSet(null)
+            if (uri == null) call.resolve(JSObject()) else deliver(call, uri)
+        }
+    }
+
+    @PluginMethod
+    fun read(call: PluginCall) {
+        worker.execute {
+            val document = open[call.getString("id").orEmpty()]
+            if (document == null) {
+                call.reject("Dosya artık açık değil. Yeniden seç.")
+                return@execute
+            }
+            val offset = call.data.optLong("offset", -1)
+            if (offset < 0 || offset > document.size) {
+                call.reject("Dosya okuma konumu geçersiz.")
+                return@execute
+            }
+            try {
+                val bytes = ByteArray(minOf(CHUNK.toLong(), document.size - offset).toInt())
+                RandomAccessFile(document.file, "r").use {
+                    it.seek(offset)
+                    it.readFully(bytes)
+                }
+                call.resolve(JSObject().put("data", Base64.encodeToString(bytes, Base64.NO_WRAP)))
+            } catch (_: Exception) {
+                call.reject("Dosya okunamadı. Yeniden seç.")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun close(call: PluginCall) {
+        worker.execute {
+            open.remove(call.getString("id").orEmpty())?.file?.delete()
+            call.resolve()
+        }
+    }
+
+    private fun deliver(call: PluginCall, uri: Uri) {
+        try {
+            val id = UUID.randomUUID().toString()
+            val document = copy(uri, id)
+            open[id] = document
+            while (open.size > MAX_OPEN) open.remove(open.keys.first())?.file?.delete()
+            call.resolve(JSObject().put("name", document.name).put("size", document.size).put("id", id))
+        } catch (error: Refused) {
+            call.reject(error.message)
+        } catch (_: SecurityException) {
+            call.reject("Dosyaya erişim izni yok. Dosyayı Kıta içinden seç.")
+        } catch (_: FileNotFoundException) {
+            call.reject("Dosya bulunamadı veya açılamadı.")
+        } catch (_: Exception) {
+            call.reject("Dosya alınamadı. Boş alanı ve bağlantını kontrol edip yeniden dene.")
+        }
+    }
+
+    // A private cache copy gives an exact size even when the provider reports none or a wrong one.
+    private fun copy(uri: Uri, id: String): Document {
+        requireForeign(uri)
+        var label: String? = null
+        var declared = -1L
+        context.contentResolver.query(
+            uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null,
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val nameColumn = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                val sizeColumn = cursor.getColumnIndex(OpenableColumns.SIZE)
+                if (nameColumn >= 0) label = cursor.getString(nameColumn)
+                if (sizeColumn >= 0 && !cursor.isNull(sizeColumn)) declared = cursor.getLong(sizeColumn)
+            }
+        }
+        val name = supportedName(label ?: uri.lastPathSegment, uri)
+        if (declared > MAX_BYTES) throw tooLarge()
+
+        val directory = folder.apply { mkdirs() }
+        val file = File(directory, id)
+        var complete = false
+        try {
+            var total = 0L
+            val input = context.contentResolver.openInputStream(uri) ?: throw FileNotFoundException()
+            input.use { source ->
+                file.outputStream().use { target ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val count = source.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        if (total > MAX_BYTES) throw tooLarge()
+                        target.write(buffer, 0, count)
+                    }
+                }
+            }
+            complete = true
+            return Document(file, name, total)
+        } finally {
+            if (!complete) file.delete()
+        }
+    }
+
+    private fun tooLarge() = Refused("Dosya 80 MB sınırını aşıyor.")
+
+    // Rejects file/network URIs and our own providers, which could expose private app data.
+    private fun requireForeign(uri: Uri) {
+        val refused = Refused("Bu dosya adresi desteklenmiyor. Dosyayı Kıta içinden seç.")
+        if (uri.scheme != ContentResolver.SCHEME_CONTENT) throw refused
+        val authority = uri.authority?.substringAfterLast('@') // strip the "userId@" prefix
+        if (authority.isNullOrEmpty()) throw refused
+        val own = context.packageName
+        if (authority == own || authority.startsWith("$own.")) throw refused
+        val provider = context.packageManager.resolveContentProvider(authority, 0)
+        if (provider?.applicationInfo?.uid == Process.myUid()) throw refused
+    }
+
+    private fun supportedName(raw: String?, uri: Uri): String {
+        val name = raw.orEmpty().substringAfterLast('/').substringAfterLast('\\')
+            .filterNot { it.isISOControl() }.trim().takeLast(180).ifEmpty { "belge" }
+        val extension = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+        if (extension in EXTENSIONS) return name
+        val type = context.contentResolver.getType(uri)?.lowercase(Locale.ROOT)
+        val guess = MIME_EXTENSIONS[type]
+        // "text/plain" is too vague to override an extension the file already has.
+        if (guess != null && (extension.isEmpty() || type != "text/plain")) return "$name.$guess"
+        throw Refused("Bu dosya türü desteklenmiyor.")
+    }
+}

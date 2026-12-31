@@ -1,3 +1,4 @@
+import {buildReader,readerAssets} from '../tools/reader-build.ts'
 import test,{type TestContext} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,mkdtempSync,mkdirSync,cpSync,writeFileSync,rmSync,readdirSync,statSync} from 'node:fs'
@@ -77,7 +78,8 @@ test('every theme has its own served JPEG and the stylesheet uses all of them',a
 })
 test('mobile package holds only shared files and rejects a stray cover or a wrong SDK',t=>{
   const dir=temp(t)
-  for(const f of ['app','tools/mobile.ts','assets/theme','assets/books.json','assets/scenes.json','assets/music.json','docs/NOTICE.txt','node_modules/lucide/dist/umd/lucide.min.js']){
+  buildReader()
+  for(const f of ['dist/reader','app','tools/reader-assets.ts','node_modules/pdfjs-dist/cmaps','tools/mobile.ts','assets/theme','assets/books.json','assets/scenes.json','assets/music.json','docs/NOTICE.txt','node_modules/lucide/dist/umd/lucide.min.js']){
     mkdirSync(dirname(join(dir,f)),{recursive:true});cpSync(f,join(dir,f),{recursive:true})
   }
   writeFileSync(join(dir,'package.json'),'{"type":"module"}')
@@ -89,7 +91,7 @@ test('mobile package holds only shared files and rejects a stray cover or a wron
   assert.notEqual(built.status,0);assert.match(built.stderr,/App Remote SDK checksum/)
   const out=join(dir,'dist/mobile')
   const files=readdirSync(out,{recursive:true,encoding:'utf8'}).filter(f=>statSync(join(out,f)).isFile()).map(f=>f.replaceAll('\\','/')).sort()
-  assert.deepEqual(files,['NOTICE.txt','core.js','icons.js','index.html','library.json','main.js','platform.js','sequence.js','style.css','themes.css',...themes.map(n=>'theme/'+n+'.jpg')].sort())
+  assert.deepEqual(files,[...readerAssets,'NOTICE.txt','core.js','icons.js','index.html','library.json','main.js','platform.js','sequence.js','style.css','themes.css',...themes.map(n=>'theme/'+n+'.jpg')].sort())
   const data=JSON.parse(readFileSync(join(out,'library.json'),'utf8'))
   assert.equal(data.books.length,8)
   for(const b of data.books)assert.deepEqual(Object.keys(b).sort(),['end','id','start','title'])
