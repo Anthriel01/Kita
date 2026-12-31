@@ -8,9 +8,9 @@
 <body>
 <main>
 <div class="landscape" aria-hidden="true"></div>
-<header><span class="brand"><img class="wolf" src="/theme/wolf.png" alt=""><i data-lucide="book-open"></i>Kıta</span>
+<header><span class="brand"><img class="wolf" data-art="wolf" alt=""><i data-lucide="book-open"></i>Kıta</span>
 <div class="tools"><button class="plain" id="read" aria-label="Sayfayı seslendir" aria-pressed="false"><i data-lucide="audio-lines"></i><span id="voice-label">Seslendir</span></button>
-<button id="ask" class="plain"><i data-lucide="messages-square"></i>Okuma sohbeti</button>
+<button id="ask" hidden class="plain"><i data-lucide="messages-square"></i>Okuma sohbeti</button>
 <button id="options" aria-label="Ayarlar"><i data-lucide="settings-2"></i></button></div></header>
 <section class="reader">
 <button class="cover" id="shelf" aria-label="Kitaplığı aç"><img id="cover" alt=""></button>
@@ -31,7 +31,7 @@
 <div class="ends"><span id="position"></span><span id="percent"></span></div>
 </div>
 </section>
-<div class="blades" aria-hidden="true"><img src="/theme/steel.png" alt=""><img id="rune" alt="" src="/theme/quen.png"><img src="/theme/silver.png" alt=""></div>
+<div class="blades" aria-hidden="true"><img data-art="steel" alt=""><img id="rune" alt=""><img data-art="silver" alt=""><span id="motif"></span></div>
 <section class="player">
 <div class="song">
 <div class="eyebrow" id="mood"></div>
@@ -60,7 +60,7 @@
 <div id="library" hidden></div>
 <div id="settings" hidden>
 <label for="service" class="setting">Müzik kaynağı</label>
-<select id="service"><option value="spotify">Spotify · App Remote</option><option value="link">Spotify · Bağlantı</option><option value="youtube">YouTube Music</option><option value="myt">MYT Müzik</option></select>
+<select id="service"></select>
 <p id="sourceNote" class="note"></p>
 <details id="remote"><summary>Spotify bağlantısı</summary>
 <p id="linked" class="note"></p><p class="note">Spotify Developer Dashboard → Android. Standart uygulama kaydına bu bilgileri ekle.</p>
@@ -85,7 +85,7 @@
 <p id="limit"></p>
 <div id="answers" aria-live="polite"></div>
 <form id="question"><textarea id="prompt" required maxlength="600" placeholder="Bu sahnede neyi kaçırdım?" aria-label="Kitap hakkında soru"></textarea>
-<p class="note">Yalnızca gönderdiğinde sorunu, bu sayfadaki önceki sorularını ve bu sayfaya kadar en fazla 6 sayfanın metnini yerel servis ile paylaşır.</p>
+<p class="note">Yalnızca gönderdiğinde sorunu, bu sayfadaki önceki sorularını ve bu sayfaya kadar en fazla 6 sayfanın metnini yerel sohbet bağlantısına gönderir.</p>
 <div class="actions"><button type="button" id="copy">Soruyu kopyala</button><button id="send">Sor</button></div></form>
 </div>
 </dialog>

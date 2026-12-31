@@ -42,3 +42,6 @@ assets/covers/
 *.p12
 *.pfx
 *.kotlin/
+*.dpapi
+*.bundle
+docs/durum/

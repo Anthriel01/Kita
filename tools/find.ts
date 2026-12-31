@@ -1,4 +1,4 @@
-import {readFileSync} from 'node:fs'
+import {existsSync,readFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import {locate,type Book,type Scene,type Place} from '../app/core.ts'
 
@@ -11,7 +11,8 @@ export function evidence(place:Place,question=''){
   const b=books.find(b=>b.id===place.book)
   const current=locate(scenes,place)
   if(!b || !current || !Number.isInteger(place.page)) throw Error('Kitap veya sayfa geçersiz.')
-  const chapter=readFileSync('referans/checkpoint.md','utf8').split('## '+b.id+' · ')[1].split('\n## ')[0]
+  const index=existsSync('.private/checkpoint.md')?'.private/checkpoint.md':'referans/checkpoint.md'
+  const chapter=readFileSync(index,'utf8').split('## '+b.id+' · ')[1].split('\n## ')[0]
   const hints=chapter.split(/\r?\n/).flatMap(line=>{
     const m=line.match(/^\| (\d+)–(\d+) \| (.*?) \| (.*?) \|$/)
     return m && +m[2]<=place.page?[{start:+m[1],end:+m[2],hint:m[4]}]:[]

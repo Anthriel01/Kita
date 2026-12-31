@@ -1,7 +1,7 @@
 {
   "appId":"com.anthriel.kita",
   "appName":"Kıta",
-  "webDir":"dist",
+  "webDir":"dist/mobile",
   "loggingBehavior":"none",
   "plugins":{"SystemBars":{"style":"DARK"}},
   "android":{"allowMixedContent":false,"webContentsDebuggingEnabled":false}

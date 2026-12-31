@@ -12,13 +12,20 @@ function icon(name:string){
   i.dataset.lucide=name
   return i
 }
-let provider=mobile?localStorage.getItem('provider')||'spotify':'desktop'
+const sources=mobile?['spotify','link','youtube','myt']:['desktop','link','youtube']
+const savedSource=localStorage.getItem('provider')||''
+let provider=sources.includes(savedSource)?savedSource:mobile?'link':'desktop'
 const manual=()=>!['desktop','spotify'].includes(provider)
 const names:Record<string,string>={desktop:'Spotifast',spotify:'Spotify',link:'Spotify',youtube:'YouTube Music',myt:'MYT Müzik'}
 let seconds=pageDuration(Number(localStorage.getItem('pace')))
 let remaining=seconds,manualTime=0,manualStart=0
 const pretty=(n:number)=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0')
 const lib:Library & {place:Place}=await request('library')
+const localArt=!mobile && 'localArt' in lib && lib.localArt===true
+if(localArt){
+  document.documentElement.classList.add('local-art')
+  for(const img of document.querySelectorAll<HTMLImageElement>('img[data-art]'))img.src='/theme/'+img.dataset.art+'.png'
+}
 let place=lib.place,choice:number|undefined,playing=false,serial=0,busy=false,chatVersion=0
 const scene=()=>locate(lib.scenes,place)!
 const book=()=>lib.books[place.book-1]
@@ -73,8 +80,15 @@ const remember=(b:number,p:number)=>{
 function picture(id:number){
   const image=new Image()
   image.alt=''
-  image.src='/cover/'+id+(mobile?'.jpg':'')
-  image.onerror=()=>{image.hidden=true}
+  const volume=()=>{
+    const mark=document.createElement('span')
+    mark.className='volume-mark'
+    mark.textContent=['I','II','III','IV','V','VI','VII','VIII'][id-1]
+    return mark
+  }
+  if(mobile)return volume()
+  image.onerror=()=>image.replaceWith(volume())
+  image.src='/cover/'+id
   return image
 }
 function drawPlayer(label:string){
@@ -89,7 +103,13 @@ function draw(){
   const b=book(),s=scene(),t=track()
   document.documentElement.dataset.theme=localStorage.getItem('theme-'+b.id)||localStorage.getItem('theme')||'witcher'
   const signs:Record<string,string>={battle:'igni',dread:'igni',magic:'yrden',mystery:'yrden',woods:'axii',peace:'axii',tender:'axii',pursuit:'aard',road:'aard',sea:'aard'}
-  $<HTMLImageElement>('rune').src='/theme/'+(signs[s.mood]||'quen')+'.png'
+  if(localArt)$<HTMLImageElement>('rune').src='/theme/'+(signs[s.mood]||'quen')+'.png'
+  else{
+    const motifs:Record<string,string>={igni:'flame',yrden:'sparkles',axii:'leaf',aard:'wind',quen:'shield'}
+    const symbol=icon(motifs[signs[s.mood]||'quen'])
+    $('motif').replaceChildren(symbol)
+    lucide.createIcons()
+  }
   set('provider',names[provider])
   $('external').hidden=!manual()
   $('timerOnly').hidden=!seconds
@@ -155,6 +175,13 @@ async function control(action:'play'|'pause'){
     if(action==='pause')return
     try{
       const t=track()
+      if(!mobile){
+        const url=provider==='link'?'https://open.spotify.com/track/'+t.uri.split(':')[2]:
+          'https://music.youtube.com/search?q='+encodeURIComponent(t.title+' '+t.artist)
+        window.open(url,'_blank','noopener,noreferrer')
+        set('error','')
+        return
+      }
       const result=await native!.open({provider:provider==='link'?'spotify':provider,uri:t.uri,query:t.title+' '+t.artist})
       set('error',result?.manual?'Uygulama açıldı. Parça adını kopyalayıp ara.':'')
     }catch(e){showError(e)}
@@ -187,7 +214,11 @@ function go(n:number,id=place.book,force=false){
   if(resumeSpeech)void speak()
   if(scene()!==old)restoreChoice()
   draw()
-  if(manual()){drawPlayer('Uygulamada aç');return}
+  if(manual()){
+    if(!mobile && changed)void request('bookmark',place).catch(showError)
+    drawPlayer('Uygulamada aç')
+    return
+  }
   if(force||old!==scene()||(!playing&&!busy))void control('play')
   else if(!manual())void request('place',options()).catch(showError)
 }
@@ -214,6 +245,7 @@ function openPanel(name:string,title:string){
   set('heading',title)
   for(const id of ['library','playlist','chat','settings'])$(id).hidden=id!==name
   panel.showModal()
+  panel.scrollTop=0
 }
 $('close').onclick=()=>panel.close()
 panel.onclick=e=>{if(e.target===panel){
@@ -292,12 +324,20 @@ function initSettings(){
   const auto=$<HTMLInputElement>('auto'),perBook=$<HTMLInputElement>('perBook'),offset=$<HTMLInputElement>('offset')
   const themes=[['base','Kıta','book-open'],['witcher','Witcher','swords'],['gothic','Gotik','castle'],['quest','Macera','compass'],['forest','Doğa','trees'],['noir','Polisiye','search'],['coast','Deniz','waves'],['paper','Parşömen','scroll']]
   let draft=''
+  function emblem(){
+    const key=document.documentElement.dataset.theme
+    const mark=icon(themes.find(([id])=>id===key)?.[2]||'book-open')
+    mark.className='theme-symbol'
+    const brand=document.querySelector('.brand')!
+    brand.querySelector('.theme-symbol')?.remove()
+    brand.insertBefore(mark,brand.lastChild)
+    lucide.createIcons()
+  }
+  new MutationObserver(emblem).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']})
   $('read').hidden=mobile
-  $('ask').hidden=mobile
+  $('ask').hidden=mobile||!('chat' in lib && lib.chat===true)
   document.querySelector<HTMLAnchorElement>('#playlist a')!.hidden=mobile
-  service.hidden=!mobile
-  document.querySelector<HTMLElement>('label[for=service]')!.hidden=!mobile
-  $('sourceNote').hidden=!mobile
+  service.replaceChildren(...sources.map(key=>new Option(key==='spotify'?'Spotify · App Remote':key==='link'?'Spotify · Bağlantı':names[key],key)))
   function showThemes(){
     $('themes').replaceChildren(...themes.map(([key,label,art])=>{
       const btn=document.createElement('button')
@@ -311,7 +351,7 @@ function initSettings(){
   }
   function explain(){
     $('remote').hidden=!mobile||service.value!=='spotify'
-    set('sourceNote',service.value==='spotify'?'Otomatik parça geçişi için Spotify’da istek üzerine çalma yetkisi gerekir.':'Parçayı müzik uygulamasında açmak için oynat düğmesine dokun. Zamanlayıcı bağımsız çalışır.')
+    set('sourceNote',service.value==='desktop'?'Spotifast açıkken sahneye göre otomatik çalar.':service.value==='spotify'?'Otomatik parça geçişi için Spotify’da istek üzerine çalma yetkisi gerekir.':'Parçayı müzik uygulamasında açmak için oynat düğmesine dokun. Zamanlayıcı bağımsız çalışır.')
   }
   function describe(info:Awaited<ReturnType<NonNullable<typeof native>['info']>>){
     set('linked',(info.configured?'Client ID kayıtlı.':'Client ID eklenmedi.')+(info.installed?'':' Spotify yüklü değil.'))
@@ -347,11 +387,11 @@ function initSettings(){
   $('apply').onclick=async()=>{
     speed.required=true
     if(!speed.reportValidity()||!offset.reportValidity())return
-    const source=mobile?service.value:'desktop'
+    const source=service.value
     if(source!==provider){
       ++serial
-      if(!manual())await request('pause',options()).catch(showError)
-      manualStart=0;manualTime=0;playing=false;busy=false
+      if(!manual()&&(playing||busy))await request('pause',options()).catch(showError)
+      manualStart=0;manualTime=0;remaining=seconds;playing=false;busy=false;lastPlace=''
       provider=source;localStorage.setItem('provider',source)
       drawPlayer(manual()?'Uygulamada aç':names[provider])
     }

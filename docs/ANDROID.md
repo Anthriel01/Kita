@@ -1,13 +1,13 @@
 # Kıta · Android
 
-
+[Güncel imzalı APK’yı indir](https://github.com/Anthriel01/adaptif-kitap-muzigi/releases/latest/download/Kita.apk). İlk açılışta Spotify bağlantısı seçilir. Telefon kendi başına çalışır. Bilgisayara veya PDF yüklemeye gerek yoktur. Kitaplar, bölümler ve müzik seçimleri uygulamadadır. PDF metni, kişisel liste dökümü ve ses dosyaları pakete girmez. PDF seslendirme yalnızca Windows sürümündedir.
 
 ## Spotify App Remote
 
 1. Spotify uygulamasını telefonuna kur ve giriş yap. Kıta'da sağ üstteki ayarlar düğmesini aç. Kaynak olarak **Spotify · App Remote** seç.
 2. [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) içindeki normal uygulama kaydında Android SDK'yı seç. Soloist gerekmez. **Spotify bağlantısı** altında gösterilen üç değere dokunarak kopyala.
-   - Paket adı `com.anthriel.kita`
-   - Redirect URI `com.anthriel.kita://spotify-callback`
+   - Paket adı `com.anthriel.kita.reader`
+   - Redirect URI `com.anthriel.kita.reader://spotify-callback`
    - SHA-1 imzalanan APK'ya göre değişir. Kıta bunu Android'den okur. [Spotify imza kaydı](https://developer.spotify.com/personal/documentation/android/tutorials/application-fingerprints)
 3. Dashboard'da değişiklikleri kaydet. Kıta'da **Client ID ekle** ile yalnızca 32 haneli Client ID'yi gir. Spotify uygulaması kumanda izni istediğinde onayla. **Client Secret**, parola ve OAuth belirteci girme. Kullanıcının cihazında App Remote'un kendi izin akışı kullanılır.
 4. Kitabı ve basılı sayfayı seç. Oynatmaya başla. Android 13 veya daha yeni bir cihazda bildirim izni verirsen devam eden okuma oturumunu bildirimden duraklatabilirsin. Spotify başka bir parçaya geçtiğinde veya dışarıdan duraklatıldığında Kıta kendi kontrolünü bırakır.
@@ -26,6 +26,6 @@ Kıta müzik indirmez. İstersen [Spotify'da çevrimdışı](https://support.spo
 
 ## Derleme
 
-Node.js 24, JDK 21, Android SDK 36 ile proje kökünde `npm ci` ve `npm run mobile` çalıştır. Gradle için `ANDROID_HOME` ve `JAVA_HOME` ayarlı olmalı. Sonra `android` klasöründe `.\gradlew.bat :app:assembleDebug` çalıştır. APK `app/build/outputs/apk/debug/app-debug.apk` konumunda oluşur. İmzayı değiştirdiğinde Dashboard'da SHA-1 kaydını güncelle.
+Node.js 24, JDK 21, Android SDK 36 ile proje kökünde `npm ci` ve `npm run mobile` çalıştır. Gradle için `ANDROID_HOME` ve `JAVA_HOME` ayarlı olmalı. Sonra `android` klasöründe `.\gradlew.bat :app:assembleDebug` çalıştır. APK `app/build/outputs/apk/debug/app-debug.apk` konumunda oluşur. Debug paketi `com.anthriel.kita` kullanır. Yayın sürümü için `:app:assembleRelease` çalıştır ve APK’yı kendi yayın anahtarınla imzala. Ayarlarda gösterilen değerleri kullan. İmzayı değiştirdiğinde Dashboard'da SHA-1 kaydını güncelle.
 
-Uygulama [Capacitor Android](https://capacitorjs.com/docs/android) ve [Spotify App Remote](https://developer.spotify.com/personal/documentation/android) kullanır. SDK'nın 0.8.0 AAR dosyası, derleme sırasında resmi GitHub sürümünden alınır ve SHA-256 ile doğrulanır. Paketlenen web dosyaları sadece yerel arayüz, kitap/şarkı verileri, kapaklar ve tema görselleridir. `assets/theme` altındaki kaynaklar [görsel listesinde](ART.md) belirtilmiştir.
+Uygulama [Capacitor Android](https://capacitorjs.com/docs/android) ve [Spotify App Remote](https://developer.spotify.com/personal/documentation/android) kullanır. SDK'nın 0.8.0 AAR dosyası, derleme sırasında resmi GitHub sürümünden alınır ve SHA-256 ile doğrulanır. Paketlenen web dosyaları sadece yerel arayüz, kitap/şarkı verileri, lisanslar ve tema görselleridir. `assets/theme` altındaki kaynaklar [görsel listesinde](ART.md) belirtilmiştir.

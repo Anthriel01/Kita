@@ -22,7 +22,7 @@ import java.security.MessageDigest
     Permission(alias="notifications",strings=["android.permission.POST_NOTIFICATIONS"])
 ])
 class ReadingPlugin : Plugin() {
-    private val redirect = "com.anthriel.kita://spotify-callback"
+    private val redirect get() = context.packageName + "://spotify-callback"
     private val store by lazy { ClientStore(context) }
 
     @Suppress("DEPRECATION")
