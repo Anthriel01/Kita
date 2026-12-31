@@ -401,6 +401,36 @@ try{
     assert.deepEqual(requested.filter(p=>!packaged.test(p)),[])
     assert.deepEqual(errors,[])
     console.log('first Android launch ok')
+    // Switching away while App Remote is starting must stop it. A stale paused
+    // position must never overwrite a later bookmark saved in link mode.
+    await page.evaluate(()=>{
+      const w=window as any
+      w.stops=0
+      Object.assign(w.Capacitor.Plugins.Reading,{
+        play:async()=>({state:'starting'}),
+        pause:async()=>{w.stops++;return {state:'paused'}},
+        status:async()=>{w.checked=true;return {state:'paused',place:{book:1,page:10}}}
+      })
+    })
+    const change=async(source:string)=>{
+      await page.click('#source')
+      await page.selectOption('#service',source)
+      await page.click('#apply')
+      await page.waitForFunction(s=>localStorage.getItem('provider')===s,source)
+    }
+    await change('spotify')
+    await page.click('#toggle')
+    await page.waitForFunction(()=>document.querySelector('#connection')?.textContent==='Bağlanıyor…')
+    await change('link')
+    assert.equal(await page.evaluate(()=>(window as any).stops),1)
+    await page.fill('#page','50');await page.press('#page','Enter')
+    await page.evaluate(()=>{(window as any).checked=false})
+    await change('spotify')
+    await page.waitForFunction(()=>(window as any).checked===true)
+    assert.equal(await page.inputValue('#page'),'50')
+    assert.equal(await page.textContent('#shelf .volume-mark'),'VIII')
+    assert.equal(await page.evaluate(()=>localStorage.getItem('page-8')),'50')
+    console.log('source handoff ok')
     await context.close()
   }
 } finally {await browser.close();server.close();published.close();rmSync(temporary,{recursive:true,force:true})}

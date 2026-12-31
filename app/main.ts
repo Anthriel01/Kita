@@ -146,7 +146,8 @@ let lastPlace=''
 function sync(s:Snapshot){
   if(s.state==='starting'){busy=true;drawPlayer('Bağlanıyor…');busy=false;return}
   const key=s.place?s.place.book+':'+s.place.page:''
-  const changed=key!==lastPlace && (lastPlace!==''||mobile)
+  // A paused service can still report the previous source's bookmark.
+  const changed=key!==lastPlace && lastPlace!==''
   lastPlace=key
   if(s.place && locate(lib.scenes,s.place) && (s.state==='playing'||changed||s.place.book===place.book && s.place.page===place.page)){
     const different=s.place.page!==place.page||s.place.book!==place.book
@@ -390,7 +391,11 @@ function initSettings(){
     const source=service.value
     if(source!==provider){
       ++serial
-      if(!manual()&&(playing||busy))await request('pause',options()).catch(showError)
+      if(!manual()){
+        busy=true
+        try{await request('pause',options())}
+        catch(e){busy=false;showError(e);panel.close();return}
+      }
       manualStart=0;manualTime=0;remaining=seconds;playing=false;busy=false;lastPlace=''
       provider=source;localStorage.setItem('provider',source)
       drawPlayer(manual()?'Uygulamada aç':names[provider])

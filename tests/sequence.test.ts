@@ -230,3 +230,11 @@ test('a long suspension pauses on the same page instead of skipping ahead',async
   assert.equal(again.state,'playing');assert.equal('error' in again,false)
   r.reading.stop()
 })
+
+test('source change after a failed Spotifast start works without a live player',async t=>{
+  const r=rig(t)
+  r.set({broken:true})
+  await assert.rejects(r.act('/play',1,'c1'),/offline/)
+  assert.equal((await r.act('/pause',1,'c1')).state,'paused')
+  assert.equal(r.pauses,0)
+})

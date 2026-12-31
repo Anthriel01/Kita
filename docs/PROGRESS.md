@@ -11,5 +11,5 @@
 ## Doğrulama
 
 - `npm run check`, `npm test` ve `npm run test:ui`. Android için [derleme rehberi](ANDROID.md).
-- Sürüm adayı 25 otomatik test ve 7 arayüz senaryosunu geçti. İmzalı APK Android 35 emülatöründe açıldı.
+- Sürüm adayı 26 otomatik test ve 8 arayüz senaryosunu geçti. İmzalı APK Android 35 emülatöründe açıldı.
 - Fiziksel cihazda Spotify yetkisi, şarkı geçişi ve kilit ekranı ayrıca denenmeli.

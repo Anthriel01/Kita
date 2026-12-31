@@ -22,6 +22,7 @@ import java.security.MessageDigest
     Permission(alias="notifications",strings=["android.permission.POST_NOTIFICATIONS"])
 ])
 class ReadingPlugin : Plugin() {
+    @Volatile private var latestPlay:String?=null
     private val redirect get() = context.packageName + "://spotify-callback"
     private val store by lazy { ClientStore(context) }
 
@@ -94,6 +95,7 @@ class ReadingPlugin : Plugin() {
     }
     @PluginMethod fun status(call:PluginCall){call.resolve(ReadingService.snapshot())}
     @PluginMethod fun pause(call:PluginCall) = activity.runOnUiThread {
+        latestPlay=null
         ReadingService.stopSession()
         call.resolve(ReadingService.snapshot())
     }
@@ -101,6 +103,7 @@ class ReadingPlugin : Plugin() {
     private fun afterPermission(call:PluginCall){ connect(call) }
 
     @PluginMethod fun play(call:PluginCall) {
+        latestPlay=call.callbackId
         val prefs=context.getSharedPreferences("reading-settings",0)
         if(Build.VERSION.SDK_INT>=33 && !prefs.getBoolean("asked",false)
             && store.read()!=null && SpotifyAppRemote.isSpotifyInstalled(context)
@@ -110,12 +113,18 @@ class ReadingPlugin : Plugin() {
         }else connect(call)
     }
     private fun connect(call:PluginCall) = activity.runOnUiThread {
+        if(latestPlay!=call.callbackId){call.resolve(ReadingService.snapshot());return@runOnUiThread}
         val id=store.read()
         if(id==null){call.reject("Ayarlar → Spotify bölümüne Client ID ekle.");return@runOnUiThread}
         if(!SpotifyAppRemote.isSpotifyInstalled(context)){
             call.reject("Telefonda Spotify uygulaması bulunamadı.");return@runOnUiThread
         }
         fun begin(remote:SpotifyAppRemote){
+            if(latestPlay!=call.callbackId){
+                if(ReadingService.remote!==remote)SpotifyAppRemote.disconnect(remote)
+                call.resolve(ReadingService.snapshot())
+                return
+            }
             ReadingService.remote=remote
             ReadingService.clearStatus()
             val intent=Intent(context,ReadingService::class.java).putExtra("plan",call.data.toString())

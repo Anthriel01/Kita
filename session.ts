@@ -81,6 +81,7 @@ export function session(transport:ReturnType<typeof player>,lib:Library,save:(p:
     action(path:string,place:Place,uri:string,seconds:number,prefs:Preferences){
       return serial(async()=>{
         if(path==='/pause'){
+          if(!active)return snapshot()
           cancel()
           const paused=await transport.pause()
           state={state:'paused',uri:paused.uri??null}

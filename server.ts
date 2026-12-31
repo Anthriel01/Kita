@@ -93,6 +93,7 @@ export function makeServer(transport=player(),file=locationFile,answer?:Answer){
     }catch(e){
       const message=e instanceof Error?e.message:''
       if(/^(Bu sayfa|Geçersiz|Parça adresi)/.test(message)|| e instanceof SyntaxError)return json({error:'Kitap, sayfa veya parça geçersiz.'},400)
+      if(path==='/bookmark')return json({error:'Sayfa kaydedilemedi. Yerel klasörün yazma iznini kontrol et.'},503)
       return json({error:path==='/ask'?'Yanıt alınamadı. Yerel okuma bağlantısını kontrol et.':message.startsWith('Spotifast parçayı')?message:'Spotifast’a bağlanılamadı. Uygulamayı açıp tekrar dene.'},503)
     }
   })
