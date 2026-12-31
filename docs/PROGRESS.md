@@ -1,3 +1,3 @@
 # Kıta
 
-map Witcher reading scenes to PDF pages
+add adaptive Spotifast playback and page-aware reading assistant

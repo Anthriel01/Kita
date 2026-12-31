@@ -1,0 +1,925 @@
+{
+  "woods": {
+    "name": "Orman",
+    "tracks": [
+      {
+        "title": "The Hunter's Path",
+        "artist": "Marcin Przybyłowicz",
+        "uri": "spotify:track:1CqPzv5lIe523YxH11YPpg",
+        "extra": false
+      },
+      {
+        "title": "The Old Oaks Remember",
+        "artist": "Black Hill",
+        "uri": "spotify:track:15otqveyy49PodAdEC8PKL",
+        "extra": false
+      },
+      {
+        "title": "Ancient Stones",
+        "artist": "Jeremy Soule",
+        "uri": "spotify:track:2gEAHKw83WHPD875YqDHH2",
+        "extra": false
+      },
+      {
+        "title": "Kaer Morhen",
+        "artist": "Marcin Przybyłowicz",
+        "uri": "spotify:track:6MPL7WpETrp3N8RmRMMZGK",
+        "extra": false
+      },
+      {
+        "title": "Woodland Realm",
+        "artist": "Celestial Aeon Project",
+        "uri": "spotify:track:3TuxjgViwI9GbO23GkzzK4",
+        "extra": false
+      },
+      {
+        "title": "Aen Seidhe",
+        "artist": "Mikolai Stroinski",
+        "uri": "spotify:track:6QBKQfbCmCJlcCVCFCsVdt",
+        "extra": false
+      },
+      {
+        "title": "Will yow Walke the Woods soe Wylde",
+        "artist": "William Byrd, Paul O'Dette",
+        "uri": "spotify:track:5z1uWePfercmUSC5eZJIza",
+        "extra": false
+      },
+      {
+        "title": "Tundra",
+        "artist": "Jeremy Soule",
+        "uri": "spotify:track:0lIDOHnoe4RJgm6rzowj6x",
+        "extra": false
+      },
+      {
+        "title": "Mohaszentély",
+        "artist": "The Moon & The Nightspirit",
+        "uri": "spotify:track:26SJb4ko9ZC1FdMmC0L1mV",
+        "extra": true
+      },
+      {
+        "title": "Yggdrasil",
+        "artist": "Trobar de Morte",
+        "uri": "spotify:track:1ltZ9UZhLPCwkNvmICYtdu",
+        "extra": true
+      }
+    ]
+  },
+  "road": {
+    "name": "Yolculuk",
+    "tracks": [
+      {
+        "title": "Back On The Path",
+        "artist": "Marcin Przybyłowicz, Percival Schuttenbach",
+        "uri": "spotify:track:6utAVGpiL1AZJu0TkVkx6U",
+        "extra": false
+      },
+      {
+        "title": "Crossroad at Dawn",
+        "artist": "Bill Brown",
+        "uri": "spotify:track:5rQx4Rhe1gey7FJSO5F4aV",
+        "extra": false
+      },
+      {
+        "title": "Far Horizons",
+        "artist": "Jeremy Soule",
+        "uri": "spotify:track:2rtFUTZLSQ7cECBXfUOgJe",
+        "extra": false
+      },
+      {
+        "title": "The Vagabond",
+        "artist": "Marcin Przybyłowicz",
+        "uri": "spotify:track:0ydyMGGCAXLRDEzfbEWjbQ",
+        "extra": false
+      },
+      {
+        "title": "Mead, Gold and Blood - Ifan's Theme",
+        "artist": "Borislav Slavov",
+        "uri": "spotify:track:11lCN6s42ihQKxJNjB6ia7",
+        "extra": false
+      },
+      {
+        "title": "The Ring Goes South",
+        "artist": "Howard Shore",
+        "uri": "spotify:track:6IQY3GEMC2B3mchMvi4NZj",
+        "extra": false
+      },
+      {
+        "title": "Distant Horizons",
+        "artist": "Jeremy Soule",
+        "uri": "spotify:track:3wnSHCMTtD1fxwOzTc5Gdh",
+        "extra": false
+      },
+      {
+        "title": "A Medieval Tale",
+        "artist": "Invadable Harmony",
+        "uri": "spotify:track:4tUxta8k97LUNAQgbUNnQa",
+        "extra": false
+      },
+      {
+        "title": "Geralt Of Rivia",
+        "artist": "Marcin Przybyłowicz",
+        "uri": "spotify:track:0Pfdg72l2kQsh4sQHMRSbv",
+        "extra": false
+      },
+      {
+        "title": "The Secret Path",
+        "artist": "The Moon & The Nightspirit",
+        "uri": "spotify:track:663JQhPhTjms5uTAn1oVsI",
+        "extra": true
+      }
+    ]
+  },
+  "hearth": {
+    "name": "Han ateşi",
+    "tracks": [
+      {
+        "title": "Drink Up, There's More!",
+        "artist": "Percival Schuttenbach",
+        "uri": "spotify:track:1FdX2jpsp9Gt1rHxUROE6n",
+        "extra": false
+      },
+      {
+        "title": "Tavern (From \"World of Warcraft\")",
+        "artist": "Celestial Aeon Project",
+        "uri": "spotify:track:3tsGfkPpLanDP5TK1PBfiU",
+        "extra": false
+      },
+      {
+        "title": "The Bannered Mare",
+        "artist": "Jeremy Soule",
+        "uri": "spotify:track:6BG6rbPZp6lEXy7KN2mCDg",
+        "extra": false
+      },
+      {
+        "title": "A Story You Won't Believe",
+        "artist": "Marcin Przybyłowicz, Percival Schuttenbach",
+        "uri": "spotify:track:3lRqa0TULbEHBPDNvOgrmA",
+        "extra": false
+      },
+      {
+        "title": "Perceval la quete du Graal: A jig",
+        "artist": "Sylvain Bergeron, La Nef",
+        "uri": "spotify:track:3jrtPUnGdEIG6uTOkKBjxE",
+        "extra": false
+      },
+      {
+        "title": "The Streets of Whiterun",
+        "artist": "Jeremy Soule",
+        "uri": "spotify:track:18CctEeOpjEDIAvWM5S7RE",
+        "extra": false
+      },
+      {
+        "title": "Another Round For Everyone",
+        "artist": "Marcin Przybyłowicz, Percival Schuttenbach",
+        "uri": "spotify:track:3slCTwgyRIRjp7a53zqIt0",
+        "extra": false
+      },
+      {
+        "title": "Tourdion",
+        "artist": "Arany Zoltán",
+        "uri": "spotify:track:4gW41rUvFhCmTyEd2lEXZq",
+        "extra": false
+      },
+      {
+        "title": "Kaer Morhen",
+        "artist": "Marcin Przybyłowicz",
+        "uri": "spotify:track:6MPL7WpETrp3N8RmRMMZGK",
+        "extra": false
+      },
+      {
+        "title": "Mirie It Is While Sumer Y-Last",
+        "artist": "Arany Zoltán",
+        "uri": "spotify:track:0OJjenoNoA5vpn6sxiVFXC",
+        "extra": true
+      },
+      {
+        "title": "Satyros",
+        "artist": "Faun",
+        "uri": "spotify:track:119lJoX079K9b6veWvf4OO",
+        "extra": true
+      }
+    ]
+  },
+  "mystery": {
+    "name": "Gizem",
+    "tracks": [
+      {
+        "title": "Whispers Of Oxenfurt",
+        "artist": "Mikolai Stroinski",
+        "uri": "spotify:track:1KU1pWuZXhBnKkJawssJGI",
+        "extra": false
+      },
+      {
+        "title": "Secunda",
+        "artist": "Jeremy Soule",
+        "uri": "spotify:track:5fHgBb5r91Jmdr8Q7dwmad",
+        "extra": false
+      },
+      {
+        "title": "Rebirth of The Shadow Deer",
+        "artist": "Black Hill",
+        "uri": "spotify:track:6IAaPCcuTJoec8Rmv8E1j7",
+        "extra": false
+      },
+      {
+        "title": "Eyes Of The Wolf",
+        "artist": "Mikolai Stroinski",
+        "uri": "spotify:track:5Dlyn2SzsKWkfculVur8uP",
+        "extra": false
+      },
+      {
+        "title": "My Magic Flute in Ruins of Medieval Castle",
+        "artist": "Andrei Krylov",
+        "uri": "spotify:track:3Oq5CTHJ7fSF5bTlccC3pn",
+        "extra": false
+      },
+      {
+        "title": "Cloak And Dagger",
+        "artist": "Percival Schuttenbach",
+        "uri": "spotify:track:4pOiW4UcKHpjmBD98D97eZ",
+        "extra": false
+      },
+      {
+        "title": "Shadows and Echoes",
+        "artist": "Jeremy Soule",
+        "uri": "spotify:track:2xovTJpFp6nIish7Umbxnw",
+        "extra": false
+      },
+      {
+        "title": "The Shadow of the Past",
+        "artist": "Howard Shore",
+        "uri": "spotify:track:2TZOJDEX0TajN8wsUVvz3W",
+        "extra": false
+      },
+      {
+        "title": "Emhyr Var Emreis",
+        "artist": "Marcin Przybyłowicz",
+        "uri": "spotify:track:4Id2g80LHkdlv3H93KfTFf",
+        "extra": false
+      },
+      {
+        "title": "Labyrinth",
+        "artist": "Hagalaz' Runedance",
+        "uri": "spotify:track:5VfW9g3Y9qXwD8F1ZIX8wg",
+        "extra": true
+      },
+      {
+        "title": "The Song of the Stones",
+        "artist": "Trobar de Morte",
+        "uri": "spotify:track:781fmtBUa8INlaYMcVnYyx",
+        "extra": true
+      }
+    ]
+  },
+  "dread": {
+    "name": "Tekinsizlik",
+    "tracks": [
+      {
+        "title": "Witch Hunters",
+        "artist": "Mikolai Stroinski",
+        "uri": "spotify:track:2mlsFAL6mMRZsSs2uMn2lY",
+        "extra": false
+      },
+      {
+        "title": "Night Without Stars",
+        "artist": "Jeremy Soule",
+        "uri": "spotify:track:5og1HzVWctdhPEGBa53sgf",
+        "extra": false
+      },
+      {
+        "title": "Eyes Of The Wolf",
+        "artist": "Mikolai Stroinski",
+        "uri": "spotify:track:5Dlyn2SzsKWkfculVur8uP",
+        "extra": false
+      },
+      {
+        "title": "The Possesion Of Jarl Udalryk",
+        "artist": "Marcin Przybyłowicz",
+        "uri": "spotify:track:5iUaMAEQbcMQhf2y7VWUmU",
+        "extra": false
+      },
+      {
+        "title": "Gothic Dark",
+        "artist": "PeriTune",
+        "uri": "spotify:track:7DrHUnCsxQVoL6su0Mc5lf",
+        "extra": false
+      },
+      {
+        "title": "A Knife in the Dark",
+        "artist": "Howard Shore",
+        "uri": "spotify:track:5GsMJInonlNJWpYEqrmGRQ",
+        "extra": false
+      },
+      {
+        "title": "In The Giant's Shadow",
+        "artist": "Marcin Przybyłowicz",
+        "uri": "spotify:track:3s9oHew99QWNK4I8cm14lj",
+        "extra": false
+      },
+      {
+        "title": "Beneath the Ice",
+        "artist": "Jeremy Soule",
+        "uri": "spotify:track:2fV0IaXWhhw3qH1UqIlxLJ",
+        "extra": false
+      },
+      {
+        "title": "The Hunt Is Coming",
+        "artist": "Marcin Przybyłowicz",
+        "uri": "spotify:track:5t4yJVfRaTZe29pDLMTzvY",
+        "extra": false
+      },
+      {
+        "title": "Into Darkness",
+        "artist": "Jeremy Soule",
+        "uri": "spotify:track:0SFWcamLEyYV9EtYz91oHG",
+        "extra": false
+      },
+      {
+        "title": "Wake Up, Ciri",
+        "artist": "Mikolai Stroinski",
+        "uri": "spotify:track:6Agc6F2std10P7rwKOwhrg",
+        "extra": false
+      },
+      {
+        "title": "On Thin Ice",
+        "artist": "Mikolai Stroinski",
+        "uri": "spotify:track:5tDjTeq7qYl1zWjAQRxZRW",
+        "extra": false
+      },
+      {
+        "title": "Ginnungagap - Acoustic",
+        "artist": "Sowulo",
+        "uri": "spotify:track:1dsOAuwHc47QboILt0gIDJ",
+        "extra": true
+      },
+      {
+        "title": "Hel: Goddess of the Underworld",
+        "artist": "Hagalaz' Runedance",
+        "uri": "spotify:track:6kwE5i0DEWnf8pt8sNmJHO",
+        "extra": true
+      },
+      {
+        "title": "Unpleasant Sonata",
+        "artist": "Igorrr",
+        "uri": "spotify:track:7JfUNOySiSwqPfYnbDl5IB",
+        "extra": true
+      }
+    ]
+  },
+  "pursuit": {
+    "name": "Takip",
+    "tracks": [
+      {
+        "title": "The Trail",
+        "artist": "Marcin Przybyłowicz",
+        "uri": "spotify:track:4FEsafrAjZPDo9N0RiiH1I",
+        "extra": false
+      },
+      {
+        "title": "Flight to the Ford",
+        "artist": "Howard Shore",
+        "uri": "spotify:track:3oZKVe0QVMArW3QgaER8rs",
+        "extra": false
+      },
+      {
+        "title": "Like A Wounded Animal",
+        "artist": "Mikolai Stroinski",
+        "uri": "spotify:track:1FX7LRMecqMUzA3BESUMQa",
+        "extra": false
+      },
+      {
+        "title": "Caught off Guard",
+        "artist": "Jeremy Soule",
+        "uri": "spotify:track:6KarkdG6uQw710E0yNTXCS",
+        "extra": false
+      },
+      {
+        "title": "Widow-Maker",
+        "artist": "Mikolai Stroinski",
+        "uri": "spotify:track:2sbzrOjYU5YHstqte7ongu",
+        "extra": false
+      },
+      {
+        "title": "The Black Rider",
+        "artist": "Howard Shore",
+        "uri": "spotify:track:6qQFz7pPq8lqOLFDxwWfcl",
+        "extra": false
+      },
+      {
+        "title": "Blood On The Cobblestones",
+        "artist": "Mikolai Stroinski",
+        "uri": "spotify:track:4T2un0dcBcFH0oNSPVGnMC",
+        "extra": false
+      },
+      {
+        "title": "Watch the Skies",
+        "artist": "Jeremy Soule",
+        "uri": "spotify:track:7b1m8chT0FFlokVcUtRqif",
+        "extra": false
+      },
+      {
+        "title": "Sköll - Acoustic",
+        "artist": "Sowulo",
+        "uri": "spotify:track:6liGNQsbDoaadFfzKSUHUf",
+        "extra": true
+      },
+      {
+        "title": "The Wolf",
+        "artist": "Trobar de Morte",
+        "uri": "spotify:track:3Ihezaju6NSmKkiyUS8scx",
+        "extra": true
+      }
+    ]
+  },
+  "battle": {
+    "name": "Çatışma",
+    "tracks": [
+      {
+        "title": "Silver For Monsters...",
+        "artist": "Percival Schuttenbach, Marcin Przybyłowicz",
+        "uri": "spotify:track:1nuKx5lJ1pK0ZEytsr3d2Q",
+        "extra": false
+      },
+      {
+        "title": "Steel on Steel",
+        "artist": "Jeremy Soule",
+        "uri": "spotify:track:5p5Q14joitJC1nMxWlBkGm",
+        "extra": false
+      },
+      {
+        "title": "Commanding The Fury",
+        "artist": "Mikolai Stroinski",
+        "uri": "spotify:track:3PoufwSX7RAUSG3uzIKI9V",
+        "extra": false
+      },
+      {
+        "title": "The Bridge of Khazad Dum",
+        "artist": "Howard Shore",
+        "uri": "spotify:track:6HYCOHzY2xR4W2dOokH3ed",
+        "extra": false
+      },
+      {
+        "title": "The Song Of The Sword-Dancer",
+        "artist": "Percival Schuttenbach, Marcin Przybyłowicz",
+        "uri": "spotify:track:74X9zulRGqKiywVdgmulzh",
+        "extra": false
+      },
+      {
+        "title": "...Steel For Humans",
+        "artist": "Percival Schuttenbach, Marcin Przybyłowicz",
+        "uri": "spotify:track:6NuT12xM2tDj64vJkmcsCw",
+        "extra": false
+      },
+      {
+        "title": "Blood and Steel",
+        "artist": "Jeremy Soule",
+        "uri": "spotify:track:425Vkd1jC6NkRg2UQTGDDt",
+        "extra": false
+      },
+      {
+        "title": "At War!",
+        "artist": "Mikolai Stroinski",
+        "uri": "spotify:track:0QEMA67GIanMItxiHsILxO",
+        "extra": false
+      },
+      {
+        "title": "No Surrender",
+        "artist": "Mikolai Stroinski",
+        "uri": "spotify:track:7i7TqT4GcO7Jnj0AH0NVTi",
+        "extra": false
+      },
+      {
+        "title": "Hjalmar's Axe",
+        "artist": "Marcin Przybyłowicz",
+        "uri": "spotify:track:52UOti8ZviMvcRb2EjyhFA",
+        "extra": false
+      },
+      {
+        "title": "On Thin Ice",
+        "artist": "Mikolai Stroinski",
+        "uri": "spotify:track:5tDjTeq7qYl1zWjAQRxZRW",
+        "extra": false
+      },
+      {
+        "title": "Nemesis",
+        "artist": "Mikolai Stroinski",
+        "uri": "spotify:track:1scWvcbtPpiemWwZxEw58s",
+        "extra": false
+      },
+      {
+        "title": "Winds of Odin",
+        "artist": "Valkyrion",
+        "uri": "spotify:track:5iRPmdGSgzW5qg7cCtx4Jj",
+        "extra": true
+      },
+      {
+        "title": "Awaking the Centuries",
+        "artist": "Haggard",
+        "uri": "spotify:track:4Rf3PKwL8PLBn73MU59Bxm",
+        "extra": true
+      },
+      {
+        "title": "Skuggsjá",
+        "artist": "Ivar Bjørnson & Einar Selvik",
+        "uri": "spotify:track:7aqD9olHdmwVFL9I5ILEWQ",
+        "extra": true
+      },
+      {
+        "title": "Journey to the End",
+        "artist": "Windir",
+        "uri": "spotify:track:6heyQdo27FXSVTR0VS5F5H",
+        "extra": true
+      }
+    ]
+  },
+  "grief": {
+    "name": "Ağıt",
+    "tracks": [
+      {
+        "title": "Farewell, Old Friend",
+        "artist": "Marcin Przybyłowicz",
+        "uri": "spotify:track:6bnrTVyOx5oRo3gO0LWyIg",
+        "extra": false
+      },
+      {
+        "title": "Lament",
+        "artist": "Invadable Harmony",
+        "uri": "spotify:track:1CJJ2EFKRybboFI5gaOm2R",
+        "extra": false
+      },
+      {
+        "title": "King Bran's Final Voyage",
+        "artist": "Marcin Przybyłowicz",
+        "uri": "spotify:track:5GelOhjjpb4X1GsExeWLZN",
+        "extra": false
+      },
+      {
+        "title": "The Clergy's Lamentation",
+        "artist": "Sue Richards",
+        "uri": "spotify:track:1d5vkZy7xKhCmYqpeyj9sV",
+        "extra": false
+      },
+      {
+        "title": "I Name Thee Dea And Embrace Thee As My Daughter",
+        "artist": "Marcin Przybyłowicz",
+        "uri": "spotify:track:3iboKqpkpI4olXjyhp6Bni",
+        "extra": false
+      },
+      {
+        "title": "Ode to A Dying Storm",
+        "artist": "Black Hill",
+        "uri": "spotify:track:0eVhSXnzdcmJnXEdeKSSFH",
+        "extra": false
+      },
+      {
+        "title": "Journey's End",
+        "artist": "Jeremy Soule",
+        "uri": "spotify:track:5OEXISM55Inhcs4Ea29Iej",
+        "extra": false
+      },
+      {
+        "title": "Lost - Robin´s Song (Chapter V)",
+        "artist": "Haggard",
+        "uri": "spotify:track:1HrHVN1dLrtqUKHwTIvBNK",
+        "extra": true
+      },
+      {
+        "title": "Luna",
+        "artist": "OMNIA",
+        "uri": "spotify:track:0R7JeVEjXAPKsUIFHpizRj",
+        "extra": true
+      }
+    ]
+  },
+  "tender": {
+    "name": "Yakınlık",
+    "tracks": [
+      {
+        "title": "Yes, I Do...",
+        "artist": "Mikolai Stroinski",
+        "uri": "spotify:track:4xYGQYZN2RV4TZXLRrQ8aH",
+        "extra": false
+      },
+      {
+        "title": "I Want to Live - Instrumental Version",
+        "artist": "Borislav Slavov",
+        "uri": "spotify:track:1gImQGwVzFu7s5WCpwWDkr",
+        "extra": false
+      },
+      {
+        "title": "The Tree When We Sat Once",
+        "artist": "Mikolai Stroinski",
+        "uri": "spotify:track:0iP9XqyYrRbEAG9iNUMMdM",
+        "extra": false
+      },
+      {
+        "title": "French Ballad from Time Hundred Years' War",
+        "artist": "Andrei Krylov",
+        "uri": "spotify:track:3avYxJBdP0VP0bj1JvRx0U",
+        "extra": false
+      },
+      {
+        "title": "Bonnie At Morn - Instrumental",
+        "artist": "Mikolai Stroinski",
+        "uri": "spotify:track:1rviSMTqJSd3120zrPaqY5",
+        "extra": false
+      },
+      {
+        "title": "A Chance Meeting",
+        "artist": "Jeremy Soule",
+        "uri": "spotify:track:0lmT9W6HJBuHTTLAx55CEI",
+        "extra": false
+      },
+      {
+        "title": "The Wolf And The Swallow",
+        "artist": "Mikolai Stroinski",
+        "uri": "spotify:track:3N3PUgBtBCHiwvI5sbbjJ3",
+        "extra": false
+      },
+      {
+        "title": "Down by the River",
+        "artist": "Borislav Slavov",
+        "uri": "spotify:track:4H1FlITv3PMErUOyQYgUDK",
+        "extra": true
+      },
+      {
+        "title": "Beloved Enchantress",
+        "artist": "The Moon & The Nightspirit",
+        "uri": "spotify:track:1LbuSR46KALKCZnsSzbhMt",
+        "extra": true
+      }
+    ]
+  },
+  "court": {
+    "name": "Saray",
+    "tracks": [
+      {
+        "title": "City Of Intrigues",
+        "artist": "Mikolai Stroinski",
+        "uri": "spotify:track:648RyrssyNy7OhNigHIgXF",
+        "extra": false
+      },
+      {
+        "title": "Imperial Throne",
+        "artist": "Jeremy Soule",
+        "uri": "spotify:track:4N8henbzdhXRgTJY1zbWHP",
+        "extra": false
+      },
+      {
+        "title": "Dance Suite - Eramus Widmann - 1613",
+        "artist": "Musica Antiqua",
+        "uri": "spotify:track:7eDFDojk1HnquqnRNyOEDE",
+        "extra": false
+      },
+      {
+        "title": "Emhyr Var Emreis",
+        "artist": "Marcin Przybyłowicz",
+        "uri": "spotify:track:4Id2g80LHkdlv3H93KfTFf",
+        "extra": false
+      },
+      {
+        "title": "Kingdom Dance",
+        "artist": "Celestial Aeon Project, Eonspire, Payu",
+        "uri": "spotify:track:3fNZPdhfSOHIVpVuw78vFc",
+        "extra": false
+      },
+      {
+        "title": "The Big Four",
+        "artist": "Marcin Przybyłowicz",
+        "uri": "spotify:track:1vw1DVX8BXMOAl0DOXvtop",
+        "extra": false
+      },
+      {
+        "title": "Per tropo fede",
+        "artist": "Jessica Baran-Surel, Traditional",
+        "uri": "spotify:track:3a4gWNgXkVHHHzUjeJbKFu",
+        "extra": false
+      },
+      {
+        "title": "Dragonsreach",
+        "artist": "Jeremy Soule",
+        "uri": "spotify:track:3A6B7EgDzGsBakF8u6Jvlw",
+        "extra": false
+      },
+      {
+        "title": "The Streets of Athkatla",
+        "artist": "Chris Palmer",
+        "uri": "spotify:track:2FqxR3DUWaYiEdN0uLN5tC",
+        "extra": false
+      },
+      {
+        "title": "Geralt Of Rivia",
+        "artist": "Marcin Przybyłowicz",
+        "uri": "spotify:track:0Pfdg72l2kQsh4sQHMRSbv",
+        "extra": false
+      },
+      {
+        "title": "Stella Splendens",
+        "artist": "Vox Vulgaris",
+        "uri": "spotify:track:4f5VAXdGt0znINpCvIkgV4",
+        "extra": true
+      }
+    ]
+  },
+  "magic": {
+    "name": "Büyü",
+    "tracks": [
+      {
+        "title": "Child Of The Elder Blood",
+        "artist": "Marcin Przybyłowicz",
+        "uri": "spotify:track:6zIBLKDDBo7NWvyiU5PYHk",
+        "extra": false
+      },
+      {
+        "title": "Aurora",
+        "artist": "Jeremy Soule",
+        "uri": "spotify:track:2jd20t5nkaFrEbTPJNXDzi",
+        "extra": false
+      },
+      {
+        "title": "Tylwith Teg (Faerie Folk)",
+        "artist": "Celtic Consort",
+        "uri": "spotify:track:3S5TXjWVYYKVFbBK43TvCB",
+        "extra": false
+      },
+      {
+        "title": "Conjunction Of The Spheres",
+        "artist": "Marcin Przybyłowicz",
+        "uri": "spotify:track:5Unq7kNbOXh5bMuHEGg9lM",
+        "extra": false
+      },
+      {
+        "title": "Standing Stones",
+        "artist": "Jeremy Soule",
+        "uri": "spotify:track:77Fw7rWYBsjA5Uf2cSocUN",
+        "extra": false
+      },
+      {
+        "title": "Trial Of The Grasses",
+        "artist": "Mikolai Stroinski",
+        "uri": "spotify:track:15Q73Qtmr13RuMzOFeKpbX",
+        "extra": false
+      },
+      {
+        "title": "Masser",
+        "artist": "Jeremy Soule",
+        "uri": "spotify:track:5qjqvjJQ15sH6dIgXUzg5I",
+        "extra": false
+      },
+      {
+        "title": "Fate Calls",
+        "artist": "Mikolai Stroinski",
+        "uri": "spotify:track:7wxMbXcPlFXyc6ualteU5k",
+        "extra": false
+      },
+      {
+        "title": "Seidr",
+        "artist": "Hagalaz' Runedance",
+        "uri": "spotify:track:3uhdVT6UQ3BP0orFfl87wY",
+        "extra": true
+      },
+      {
+        "title": "Suurin",
+        "artist": "Kati Ran, Maria Franz, Kai Uwe Faust, Heilung",
+        "uri": "spotify:track:4f1Swppc5dHLbByiEXrlu7",
+        "extra": true
+      },
+      {
+        "title": "Trøllabundin",
+        "artist": "Eivør",
+        "uri": "spotify:track:3MdEnYp8pv39XHynVC8Lq0",
+        "extra": true
+      }
+    ]
+  },
+  "sea": {
+    "name": "Kıyı",
+    "tracks": [
+      {
+        "title": "Spikeroog",
+        "artist": "Mikolai Stroinski",
+        "uri": "spotify:track:149g1z4mDkQsNG8ZB0xbev",
+        "extra": false
+      },
+      {
+        "title": "The Great River",
+        "artist": "Howard Shore",
+        "uri": "spotify:track:7i0nvZRGgVqymOsRbJvQmi",
+        "extra": false
+      },
+      {
+        "title": "The White River",
+        "artist": "Jeremy Soule",
+        "uri": "spotify:track:5ZTOYmie4S8M0mdpQyxptN",
+        "extra": false
+      },
+      {
+        "title": "Words On Wind",
+        "artist": "Marcin Przybyłowicz",
+        "uri": "spotify:track:6gWxtJpaoqOCtnBLy3yeVH",
+        "extra": false
+      },
+      {
+        "title": "Viking Boaters Dancing in Scotland (feat. Lana Ross)",
+        "artist": "Andrei Krylov, Lana Ross",
+        "uri": "spotify:track:5zZCJsQMWH5dol75UMfO9s",
+        "extra": false
+      },
+      {
+        "title": "The Hunt Is Coming",
+        "artist": "Marcin Przybyłowicz",
+        "uri": "spotify:track:5t4yJVfRaTZe29pDLMTzvY",
+        "extra": false
+      },
+      {
+        "title": "Sjörået",
+        "artist": "Nattramn, Aethelwyne",
+        "uri": "spotify:track:45EqYbvbhjogbMbK0JVuE3",
+        "extra": true
+      },
+      {
+        "title": "Bäckahästen",
+        "artist": "Forndom",
+        "uri": "spotify:track:3RQwPd6ZW7Ax2SnFDUSm2y",
+        "extra": true
+      },
+      {
+        "title": "Lady of the Depe",
+        "artist": "Wolcensmen",
+        "uri": "spotify:track:5AxURv7pyN7vleSordBtuW",
+        "extra": true
+      }
+    ]
+  },
+  "peace": {
+    "name": "Dinginlik",
+    "tracks": [
+      {
+        "title": "From Past to Present",
+        "artist": "Jeremy Soule",
+        "uri": "spotify:track:0zke8Vmo0bgbPjxL3pUhqk",
+        "extra": false
+      },
+      {
+        "title": "Iris",
+        "artist": "Ensemble Galilei",
+        "uri": "spotify:track:4jrvx00HwdtwBhDzjVigWr",
+        "extra": false
+      },
+      {
+        "title": "After The Storm",
+        "artist": "Mikolai Stroinski",
+        "uri": "spotify:track:3TYw4LSw9ykSahfYCBSSVw",
+        "extra": false
+      },
+      {
+        "title": "Kyne's Peace",
+        "artist": "Jeremy Soule",
+        "uri": "spotify:track:6O9hBwcZKrzCVVhEeoieko",
+        "extra": false
+      },
+      {
+        "title": "Within the Grove",
+        "artist": "Eluveitie",
+        "uri": "spotify:track:7HkbZduZDZwkAxhpy6nFk9",
+        "extra": false
+      },
+      {
+        "title": "Around the Fire",
+        "artist": "Jeremy Soule",
+        "uri": "spotify:track:0JP97EPP5NkoemtNNjQYPR",
+        "extra": false
+      },
+      {
+        "title": "Concerning Hobbits",
+        "artist": "Howard Shore",
+        "uri": "spotify:track:644es5aYPJghtZLjM1rmSP",
+        "extra": false
+      },
+      {
+        "title": "Dawn",
+        "artist": "Jeremy Soule",
+        "uri": "spotify:track:63zmiYZRPVSRLoYXbqfLPv",
+        "extra": false
+      },
+      {
+        "title": "The Wolf And The Swallow",
+        "artist": "Mikolai Stroinski",
+        "uri": "spotify:track:3N3PUgBtBCHiwvI5sbbjJ3",
+        "extra": false
+      },
+      {
+        "title": "Yule - Acoustic",
+        "artist": "Sowulo",
+        "uri": "spotify:track:6OvmT4ABabLnkYWMBQrHg5",
+        "extra": true
+      },
+      {
+        "title": "A Hajnal Köszöntése",
+        "artist": "The Moon & The Nightspirit",
+        "uri": "spotify:track:1zPWdZU3ffm5Knjn1rI0Uu",
+        "extra": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,8 @@
+{
+ "compilerOptions": {
+   "module": "NodeNext", "target": "ES2023", "lib": ["ES2023","DOM","DOM.Iterable"],
+   "strict": true, "allowImportingTsExtensions": true, "noEmit": true,
+   "erasableSyntaxOnly": true, "verbatimModuleSyntax": true, "skipLibCheck": true,
+   "types": ["node"]
+ }, "include": ["*.ts","app/*.ts","tools/*.ts","tests/*.ts"]
+}

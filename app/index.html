@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101715"><title>Kıta · Okuma müziği</title>
+<link rel="stylesheet" href="/style.css"><script src="/icons.js" defer></script>
+<script type="module" src="/main.ts"></script></head>
+<body>
+<main>
+<header><span class="brand"><i data-lucide="book-open"></i>Kıta</span>
+<div class="tools"><button class="plain" id="read" aria-label="Sayfayı seslendir" aria-pressed="false"><i data-lucide="audio-lines"></i><span id="voice-label">Seslendir</span></button>
+<button id="ask" class="plain"><i data-lucide="messages-square"></i>Okuma sohbeti</button></div></header>
+<section class="reader">
+<button class="cover" id="shelf" aria-label="Kitaplığı aç"><img id="cover" alt=""></button>
+<div class="details">
+<div class="eyebrow" id="volume"></div>
+<button id="books" aria-label="Kitap değiştir"><span id="title"></span><i data-lucide="chevron-down"></i></button>
+<p id="chapter"></p>
+<form id="jump">
+<label for="page">PDF sayfası</label>
+<div class="stepper">
+<button type="button" id="back" aria-label="Önceki sayfa"><i data-lucide="minus"></i></button>
+<input id="page" type="number" inputmode="numeric" required aria-label="PDF sayfası">
+<span id="total"></span>
+<button type="button" id="forward" aria-label="Sonraki sayfa"><i data-lucide="plus"></i></button>
+</div>
+</form>
+<input id="scrub" type="range" aria-label="Kitapta ilerle">
+<div class="ends"><span id="position"></span><span id="percent"></span></div>
+</div>
+</section>
+<section class="player">
+<div class="song">
+<div class="eyebrow" id="mood"></div>
+<h2 id="track"></h2><p id="artist"></p>
+</div>
+<div class="controls">
+<button id="prev" title="Önceki sahne" aria-label="Önceki sahne"><i data-lucide="skip-back"></i></button>
+<button id="toggle" aria-label="Çal"><i data-lucide="play"></i></button>
+<button id="next" title="Sonraki sahne" aria-label="Sonraki sahne"><i data-lucide="skip-forward"></i></button>
+</div>
+</section>
+<footer>
+<button class="plain" id="list"><i data-lucide="list-music"></i>Çalma listesi</button>
+<span id="connection" role="status">Spotifast</span>
+</footer>
+<p id="error" role="alert"></p>
+</main>
+<dialog id="panel" aria-labelledby="heading">
+<div class="bar"><h2 id="heading"></h2><button id="close" aria-label="Kapat"><i data-lucide="x"></i></button></div>
+<div id="library" hidden></div>
+<div id="playlist" hidden>
+<div class="tabs"><button id="flow">Kitap sırası</button><button id="swap">Bu sahne için</button></div>
+<div id="rows"></div>
+<a href="/playlist.tsv" download="Kita.tsv">Tüm seriyi indir · TSV</a>
+</div>
+<div id="chat" hidden>
+<p id="limit"></p>
+<div id="answers" aria-live="polite"></div>
+<form id="question"><textarea id="prompt" required maxlength="600" placeholder="Bu sahnede neyi kaçırdım?" aria-label="Kitap hakkında soru"></textarea>
+<p class="note">Yalnızca gönderdiğinde sorunu, bu sayfadaki önceki sorularını ve bu sayfaya kadar en fazla 6 sayfanın metnini yerel servis ile paylaşır.</p>
+<div class="actions"><button type="button" id="copy">Soruyu kopyala</button><button id="send">Sor</button></div></form>
+</div>
+</dialog>
+</body></html>

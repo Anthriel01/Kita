@@ -1,0 +1,113 @@
+import {createServer} from 'node:http'
+import {readFileSync,writeFileSync,mkdirSync,existsSync} from 'node:fs'
+import {stripTypeScriptTypes} from 'node:module'
+import {execFile} from 'node:child_process'
+import {promisify} from 'node:util'
+import {pathToFileURL} from 'node:url'
+import {selectTrack,type Library,type Place} from './app/core.ts'
+import {narrate} from './voice.ts'
+import {player} from './player.ts'
+import {evidence} from './tools/find.ts'
+
+const read=(name:string)=>readFileSync(name,'utf8')
+const lib:Library={books:JSON.parse(read('assets/books.json')),music:JSON.parse(read('assets/music.json')),scenes:JSON.parse(read('assets/scenes.json'))}
+const files:Record<string,string>={
+ '/':'app/index.html','/style.css':'app/style.css','/main.ts':'app/main.ts','/core.ts':'app/core.ts',
+ '/icons.js':'node_modules/lucide/dist/umd/lucide.min.js','/playlist.tsv':'referans/playlist.tsv'
+}
+for(const b of lib.books)files['/cover/'+b.id]='assets/covers/'+b.id+'.jpg'
+const types:Record<string,string>={html:'text/html',css:'text/css',js:'text/javascript',ts:'text/javascript',jpg:'image/jpeg',tsv:'text/tab-separated-values'}
+const locationFile='.private/place.json'
+function saved(){
+  try {
+    const place=JSON.parse(read(locationFile))
+    selectTrack(lib,place)
+    return {book:place.book,page:place.page}
+  }catch{return {book:1,page:lib.books[0].start}}
+}
+export async function ask(place:Place,question:string):Promise<{answer:string,pages:number[]}>{throw Error("Sohbet kapalı.")}
+
+export function makeServer(transport=player(),file=locationFile,answer=ask){
+  let queue:Promise<unknown>=Promise.resolve(),asking=false,speaking=false
+  return createServer(async(req,res)=>{
+    const address=req.socket.localAddress+':'+req.socket.localPort
+    const path=req.url??''
+    const json=(body:unknown,status=200)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(body))}
+    res.setHeader('Cache-Control','no-store')
+    res.setHeader('Content-Security-Policy',"default-src 'self'; media-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
+    res.setHeader('Cross-Origin-Resource-Policy','same-origin')
+    res.setHeader('X-Content-Type-Options','nosniff')
+    if(req.headers.host!==address || (req.headers.origin && req.headers.origin!=='http://'+address))return json({},403)
+    try{
+      if(req.method==='GET'){
+        if(path==='/library')return json({...lib,place:file===locationFile?saved():{book:1,page:6}})
+        if(path==='/status'){
+          const {state,uri}=await transport.status()
+          return json({state,uri})
+        }
+        if(!Object.hasOwn(files,path) || !existsSync(files[path]))return json({},404)
+        const name=files[path],ext=name.split('.').pop()!
+        res.setHeader('Content-Type',types[ext]+(ext==='jpg'?'':'; charset=utf-8'))
+        res.end(ext==='ts'?stripTypeScriptTypes(read(name)):readFileSync(name))
+        return
+      }
+      if(req.method!=='POST'||req.headers.origin!=='http://'+address||req.headers['content-type']!=='application/json')return json({},403)
+      let raw=''
+      req.setEncoding('utf8')
+      for await(const chunk of req){raw+=chunk;if(raw.length>4096)return json({},413)}
+      const {book,page,choice,question}=JSON.parse(raw)
+      const place={book,page}
+      if(!Number.isInteger(book)||!Number.isInteger(page))return json({},400)
+      const track=selectTrack(lib,place,choice)
+      if(path==='/voice'){
+        if(speaking)return json({},409)
+        speaking=true
+        try{
+          const data=await narrate(place)
+          res.writeHead(200,{'Content-Type':'audio/wav','Content-Length':data.length})
+          res.end(data)
+          return
+        }finally{speaking=false}
+      }
+      if(path==='/ask'){
+        if(typeof question!=='string'|| !question.trim()||question.length>1700)return json({},400)
+        if(asking)return json({error:'Önceki soru yanıtlanıyor.'},409)
+        asking=true
+        try{return json(await answer(place,question))}finally{asking=false}
+      }
+      if(!['/play','/pause','/place'].includes(path))return json({},404)
+      mkdirSync('.private',{recursive:true})
+      writeFileSync(file,JSON.stringify(place))
+      if(path==='/place')return json(place)
+      const action=()=>path==='/pause'?transport.pause():transport.play(track)
+      queue=queue.then(action,action)
+      return json(await queue)
+    }catch(e){
+      const message=e instanceof Error?e.message:''
+      if(/^(Bu sayfa|Geçersiz|Parça adresi)/.test(message)|| e instanceof SyntaxError)return json({error:'Kitap, sayfa veya parça geçersiz.'},400)
+      return json({error:path==='/ask'?'Sohbet yanıtlayamadı. PDF dizinini ve Sohbet oturumunu kontrol et.':message.startsWith('Spotifast parçayı')?message:'Spotifast’a bağlanılamadı. Uygulamayı açıp tekrar dene.'},503)
+    }
+  })
+}
+if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url){
+  const port=43127
+  const url='http://127.0.0.1:'+port
+  const server=makeServer()
+  server.once('error',async(error:NodeJS.ErrnoException)=>{
+    if(error.code==='EADDRINUSE' && process.argv.includes('--open')){
+      try{
+        const response=await fetch(url+'/library',{signal:AbortSignal.timeout(2000)})
+        const current=await response.json() as Library
+        if(current.books?.[0]?.file===lib.books[0].file && current.scenes?.length===lib.scenes.length){
+          execFile('explorer.exe',[url]);return
+        }
+      }catch{}
+    }
+    console.error('Kıta başlatılamadı.',error.message)
+    process.exitCode=1
+  })
+  server.listen(port,'127.0.0.1',()=>{
+    console.log('Kıta • '+url)
+    if(process.argv.includes('--open'))execFile('explorer.exe',[url])
+  })
+}
