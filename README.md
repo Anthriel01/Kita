@@ -1,14 +1,22 @@
 # Kıta
 
-Witcher okurken seçtiğin PDF sayfasına göre Spotifast müziği, isteğe bağlı İngilizce seslendirme ve kaynaklı Türkçe okuma sohbeti.
+Fiziksel kitabını okurken sahneye göre müzik seçer. Windows'ta Spotifast, Android'de Spotify App Remote kullanır. [Android kurulumu ve ücretsiz seçenekler](docs/ANDROID.md).
+
+## Okuma ve müzik
+
+- Parça bitince mevcut sahnenin atmosferinden farklı bir parça seçilir. Şarkı bitişi sayfayı değiştirmez. **Başka parça** ile beklemeden değiştirebilirsin.
+- Varsayılan sayfa takibi elle. **Ayarlar → Otomatik sayfa** ile 90 saniye/sayfa önerilir. 30–600 saniye seçebilirsin. Bu ayar şarkının hızını değiştirmez. Duraklatınca okuma sayacı durur. Sayfa değiştirince yeni sayfanın süresi başlar. Kitabın sonunda durur.
+- **Basılı sayfa farkı** her kitaba ayrı kaydedilir. Örneğin elindeki 1. sayfa dizinde 6 ise −5 gir. Farklı dizgilerde bu yaklaşık eşleme kayabilir. Okuma sohbetinden önce özellikle otomatik takipte konumunu doğrula.
+- **Ayarlar → Tema** içinde Kıta, Witcher, Gotik, Macera, Doğa, Polisiye, Deniz ve Parşömen var. **Bu kitaba özel** işaretlenirse diğer kitapların tercihi korunur. Witcher teması Kaer Morhen, Kurt Okulu kılıçları ve sahneyi izleyen işaretleri kullanır. Diğer seçenekler renk ve simge temalarıdır.
+- Uzaktan oynatmada kullanıcı başka bir müzik başlatırsa takip durabilir. Spotify'ın parça geçiş efekti şarkıyı erken değiştirirse otomatik geçişi denemek için efekti kapat.
 
 ## Bu bilgisayarda başlatma
 
 Spotifast açıkken **Baslat.cmd** dosyasını çalıştır. Tarayıcıda [Kıta](http://127.0.0.1:43127) açılır. İlk açılışta müzik bekler. Kitap veya sayfa seçtiğinde başlar. Windows'ta Node.js 24 kullanılır.
 
 - Kitabı değiştirmek için kapağa veya başlığa dokun. Kapak birinci PDF sayfasından gelir. Her kitabın son konumu bu tarayıcıda saklanır.
-- PDF görüntüleyicideki 1 tabanlı sayfayı girip Enter'a bas. Kaydırıcı, eksi/artı ve sağ/sol ok tuşları da kullanılabilir. Etkin aralık hikâye sayfalarıdır. Jenerik, reklam ve kitap sonu önizlemeleri dışarıda kalır.
-- Oynat düğmesinin yanındaki tuşlar önceki ve sonraki sahneye gider. Parça aynı sahnede tekrar eder. Duraklatmak veya sekmeyi normal biçimde kapatmak önceki tekrar ayarını geri yüklemeyi dener. Uygulama beklenmedik biçimde kapanırsa Spotifast tekrar ayarını kontrol et.
+- Kitabının sayfasını girip Enter'a bas. Fark ayarlanmamışsa sayı 1 tabanlı PDF sırasıdır. Kaydırıcı, eksi/artı ve sağ/sol ok tuşları da kullanılabilir. Etkin aralık hikâye sayfalarıdır. Jenerik, reklam ve kitap sonu önizlemeleri dışarıda kalır.
+- Oynat düğmesinin yanındaki tuşlar önceki ve sonraki sahneye gider. Kıta sahne boyunca farklı parçalar çalar. Duraklatmak veya sekmeyi normal biçimde kapatmak önceki tekrar ayarını geri yüklemeyi dener. Uygulama beklenmedik biçimde kapanırsa Spotifast tekrar ayarını kontrol et.
 - **Çalma listesi → Kitap sırası** ile sahneye geç. **Bu sahne için** sekmesinden alternatif seç. Bu seçim tarayıcıda o sahne için saklanır. Yoğun veya vokalli ek seçenekler işaretlidir. **İlk seçim** varsayılana döner.
 - **Seslendir** düğmesi Windows'un yerel İngilizce sesiyle görünen PDF sayfasını okur. Dar ekranda ses dalgası simgesine dokun. Seslendirme sürerken sayfa değişirse yeni sayfaya geçer. Okuma bitince kendi kendine sayfa çevirmez.
 
@@ -32,6 +40,6 @@ Katalog kaynakları arasında [The Witcher 3](https://open.spotify.com/album/5GA
 
 PDF'ler, yerel kapaklar, okuma konumu, düz metin ve dinleme profili Git dışında kalır. Uygulama çalışma anında tarayıcıya yalnızca sahne numaralarını, başlıkları ve parça bilgisini verir. Sohbet ve seslendirme isteklerini yerel sunucu işler.
 
-## Android'e taşıma
+## Android
 
-`app/core.ts` ve arayüz platformdan bağımsız TypeScript kullanır. Windows bağlantıları `player.ts`, `voice.ts` ve `server.ts` içinde ayrılır. Android için yerel oynatma, metin okuma ve PDF bağlamı sağlayıcıları gerekir. Bu sürüm Windows üzerinde çalışır.
+`app/core.ts` ve `app/sequence.ts` iki platformun ortak kitap ve çalma planını oluşturur. Windows'ta `session.ts`, Android'de Kotlin `ReadingService` etkin oturumu yönetir. [Android yapılandırması](docs/ANDROID.md) ve [görseller](docs/ART.md).

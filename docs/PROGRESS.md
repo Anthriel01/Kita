@@ -1,3 +1,3 @@
 # Kıta
 
-add adaptive Spotifast playback and page-aware reading assistant
+bring Kıta to Android with Spotify App Remote and music app links
