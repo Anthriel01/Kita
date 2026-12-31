@@ -4,7 +4,7 @@ import {strict as assert} from 'node:assert'
 import {once} from 'node:events'
 import {mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
-import {dirname,join} from 'node:path'
+import {basename,dirname,join} from 'node:path'
 import {strToU8,zipSync} from 'fflate'
 import {chromium,type Browser,type Page} from 'playwright-core'
 import type {Music,Track} from '../app/core.ts'
@@ -161,9 +161,20 @@ async function close(page:Page){
   await page.click('#docClose')
   await page.waitForFunction(()=>!document.querySelector<HTMLDialogElement>('#viewer')!.open)
 }
+/** Aa: yalnızca görünüm ayarları. */
 async function options(page:Page){
   if(!await page.locator('#docOptions').isVisible())await page.click('#docPrefs')
   await page.waitForSelector('#docOptions:not([hidden])')
+}
+/** Dosya adı: belge işlemleri. */
+async function fileMenu(page:Page){
+  if(!await page.locator('#docMenu').isVisible())await page.click('#docMenuButton')
+  await page.waitForSelector('#docMenu:not([hidden])')
+}
+/** Tek ayraç düğmesi: işaretleme, not ve liste. */
+async function marksPanel(page:Page){
+  if(!await page.locator('#docMarks').isVisible())await page.click('#docMark')
+  await page.waitForSelector('#docMarks:not([hidden])')
 }
 async function jump(page:Page,n:number){
   await page.fill('#docNumber',String(n))
@@ -209,7 +220,7 @@ async function harmless(page:Page){
   assert.deepEqual(await danger(page),[])
   assert.equal(await page.evaluate(()=>(window as any).pwned),undefined,'belgedeki kod çalıştı')
   assert.equal(new URL(page.url()).origin,url)
-  for(const id of ['docNext','docMarks','docClose'])assert.equal(await page.locator(`[id="${id}"]`).count(),1,id+' kimliği belge tarafından çoğaltıldı')
+  for(const id of ['docNext','docMarks','docClose','docMenu','docOpen'])assert.equal(await page.locator(`[id="${id}"]`).count(),1,id+' kimliği belge tarafından çoğaltıldı')
   await close(page)
 }
 
@@ -227,10 +238,11 @@ scenario('PDF iki sayfa çizilir, gezilir ve metni akışta okunur',async page=>
   await page.click('#docPrev');await at(page,1)
   await drawn(page,second)
   await jump(page,2)
-  await options(page)
+  await fileMenu(page)
   await page.check('#pdfText')
   await shows(page,'yaprak2')
   assert.doesNotMatch(await content(page),/yaprak1/)
+  await fileMenu(page)
   await page.uncheck('#pdfText')
   await drawn(page)
 })
@@ -348,7 +360,7 @@ scenario('ODT, PPTX ve CBZ arşivleri açılır',async page=>{
 scenario('Hızlı gezinme ve art arda açılan dosyalarda son istek kazanır',async page=>{
   await open(page,save('hizli.pdf',pdf(5)))
   await drawn(page)
-  await options(page)
+  await fileMenu(page)
   await page.check('#pdfText')
   await shows(page,'yaprak1')
   await page.evaluate(()=>{for(let i=0;i<3;i++)document.getElementById('docNext')!.click()})
@@ -405,7 +417,7 @@ scenario('Konum dosyaya göre saklanır, yenilemede korunur ve unutulabilir',asy
   await open(page,book)
   await shows(page,'Üç')
   await at(page,3)
-  await options(page)
+  await fileMenu(page)
   await page.click('#docForget')
   if(await isOpen(page))await close(page)
   await start(page)
@@ -419,14 +431,15 @@ scenario('PDF konumu ve ayraçlar yenilemeden sonra kalır',async page=>{
   await open(page,file)
   await drawn(page)
   await jump(page,2)
-  await page.click('#docMark')
+  await marksPanel(page)
+  await page.click('#docMarks .mark-toggle')
   await jump(page,3)
   await start(page)
   await open(page,file)
   await at(page,3)
   await drawn(page)
-  await page.click('#docMarked')
-  const mark=page.locator('#docMarks button').filter({hasText:/2/}).first()
+  await marksPanel(page)
+  const mark=page.locator('#docMarks .mark-go').filter({hasText:/Sayfa 2/})
   await mark.waitFor()
   await mark.click()
   await at(page,2)
@@ -518,7 +531,7 @@ scenario('Sayfa eşleme isteğe bağlıdır ve duran müziği başlatmaz',async 
   await drawn(page)
   await jump(page,9)
   assert.equal(await page.inputValue('#page'),book)
-  await options(page)
+  await fileMenu(page)
   assert.equal(await page.isChecked('#docLink'),false)
   await page.check('#docLink')
   await jump(page,8)
@@ -538,14 +551,18 @@ scenario('Dosya seçici düğme ve Ctrl+O ile açılır, Escape belgeyi kapatır
 
 scenario('Dar ekranda denetimler ekrana sığar',async page=>{
   const wide=Array.from({length:30},(_,i)=>'sütun'+i).join(',')
-  await open(page,save('genis.csv',wide+'\n'+wide+'\n'))
+  await open(page,save('genis.csv',(wide+'\n').repeat(200)))
   await shows(page,'sütun29')
-  await options(page)
-  const overflow=await page.evaluate(()=>['docOpen','docFind','docPrefs','docClose','docTone','docPrev','docNumber','docNext','docMark','docMarked','docMusic'].filter(id=>{
+  const outside=(ids:string[])=>page.evaluate(list=>list.filter(id=>{
     const r=document.getElementById(id)!.getBoundingClientRect()
     return !r.width||r.left<0||r.right>innerWidth+1||r.top<0||r.bottom>innerHeight+1
-  }))
-  assert.deepEqual(overflow,[])
+  }),ids)
+  const fixed=['docMenuButton','docFind','docPrefs','docClose','docPrev','docNumber','docNext','docMark','docMusic']
+  assert.deepEqual(await outside(fixed),[])
+  await options(page)
+  assert.deepEqual(await outside([...fixed,'docTone','docFont']),[])
+  await fileMenu(page)
+  assert.deepEqual(await outside([...fixed,'docOpen','docForget']),[])
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
 },{width:320,height:640})
 
@@ -742,7 +759,7 @@ scenario('Aynı sayfadaki sonuç, açık aramayla dönüş ve unutma gerçek kon
   await jump(page,1);await shows(page,'Bir satırı')
   await search(page,'ostrit','all')
   await result(page,3);await at(page,3)
-  await options(page)
+  await fileMenu(page)
   await page.click('#docForget')
   await at(page,1)
   await page.click('#docFind')
@@ -756,14 +773,15 @@ scenario('Eşlenmiş PDF ziyarette müzik ve kitap sayfası değişmez, devam se
   await open(page,save('ziyaret.pdf',pdf(12)))
   await drawn(page)
   await jump(page,7)
-  await page.click('#docMark')
-  await options(page)
+  await marksPanel(page)
+  await page.click('#docMarks .mark-toggle')
+  await fileMenu(page)
   await page.check('#docLink')
   await jump(page,9)
   await page.waitForFunction(()=>document.querySelector<HTMLInputElement>('#page')!.value==='9')
   const song=await page.textContent('#track')
   commands=[]
-  await page.click('#docMarked')
+  await marksPanel(page)
   await page.locator('#docMarks .mark-go').click()
   await at(page,7);await drawn(page)
   await page.click('#docNext');await at(page,8)
@@ -775,7 +793,7 @@ scenario('Eşlenmiş PDF ziyarette müzik ve kitap sayfası değişmez, devam se
   assert.equal((await record(page)).index,8)
   await page.click('#docHome');await at(page,9)
   assert.equal(await page.inputValue('#page'),'9')
-  await page.click('#docMarked')
+  await marksPanel(page)
   await page.locator('#docMarks .mark-go').click();await at(page,7)
   await page.click('#docHere')
   await page.waitForFunction(()=>document.querySelector<HTMLInputElement>('#page')!.value==='7')
@@ -838,7 +856,7 @@ scenario('Notlu ayraç saklanır, düzenlenir ve onaysız silinmez',async page=>
   await open(page,file)
   await shows(page,'Bir')
   await jump(page,2)
-  await page.click('#docMarked')
+  await marksPanel(page)
   await page.click('#docMarks .mark-new')
   assert.equal(await page.isChecked('#docTrack'),false)
   const track=(await page.textContent('#track'))!
@@ -851,12 +869,16 @@ scenario('Notlu ayraç saklanır, düzenlenir ve onaysız silinmez',async page=>
   await page.locator('#docNote').press('ArrowLeft')
   await at(page,2)
   await page.click('#docEditSave')
-  assert.equal(await page.getAttribute('#docMark','aria-pressed'),'true')
+  assert.notEqual(await page.getAttribute('#docMark','data-marked'),null)
   await start(page)
   await open(page,file)
   await shows(page,'İki')
-  // Alt çubuktaki düğme notlu ayracı kaldırmaz.
-  await page.click('#docMark')
+  // Ayraç düğmesi notlu ayracı kaldırmaz ve panelde tek dokunuşla kaldırma sunmaz.
+  await page.click('#docMark');await page.click('#docMark')
+  assert.deepEqual((await record(page)).marks,[1])
+  await marksPanel(page)
+  assert.equal(await page.locator('#docMarks .mark-toggle').count(),0)
+  await page.click('#docMarks .mark-new')
   assert.equal(await page.inputValue('#docNote'),noteText)
   assert.equal(await page.inputValue('#docTag'),'Geralt')
   assert.equal(await page.isChecked('#docTrack'),true)
@@ -865,7 +887,7 @@ scenario('Notlu ayraç saklanır, düzenlenir ve onaysız silinmez',async page=>
   assert.equal(await page.locator('#docEditor').isVisible(),false)
   assert.equal(await isOpen(page),true,'Escape belgeyi de kapattı')
   await jump(page,3)
-  await page.click('#docMarked')
+  await marksPanel(page)
   const entry=page.locator('#docMarks .mark-go')
   const shown=await entry.innerText()
   for(const part of ['Sayfa 2 · Geralt',noteText,track])assert(shown.includes(part),part+' / '+shown)
@@ -874,14 +896,14 @@ scenario('Notlu ayraç saklanır, düzenlenir ve onaysız silinmez',async page=>
   await at(page,2)
   assert.equal((await record(page)).index,2)
   await page.click('#docHome');await at(page,3)
-  await page.click('#docMarked')
+  await marksPanel(page)
   await page.click('#docMarks [aria-label="Sayfa 2 ayracını düzenle"]')
   await page.fill('#docNote','değişti')
   await page.uncheck('#docTrack')
   await page.click('#docEditSave')
   assert.deepEqual((await record(page)).notes,{1:{note:'değişti',tag:'Geralt'}})
   await at(page,3)
-  await page.click('#docMarked')
+  await marksPanel(page)
   await page.click('#docMarks [aria-label="Sayfa 2 ayracını sil"]')
   assert.deepEqual((await record(page)).marks,[1])
   await page.click('#docMarks [aria-label="Silmeyi onayla"]')
@@ -895,19 +917,19 @@ scenario('Sahne bağlamı yalnızca eşlenmiş PDF notuna eklenir',async page=>{
   await drawn(page)
   await jump(page,8)
   const note=async(text:string)=>{
-    await page.click('#docMarked');await page.click('#docMarks .mark-new')
+    await marksPanel(page);await page.click('#docMarks .mark-new')
     await page.fill('#docNote',text);await page.click('#docEditSave')
   }
   await note('eşlemesiz')
   assert.equal((await record(page)).notes[7].context,undefined)
-  await options(page)
+  await fileMenu(page)
   await page.check('#docLink')
   await jump(page,9)
   await note('eşlemeli')
   const context=(await record(page)).notes[8].context
   assert.equal(context.book,await page.textContent('#title'))
   assert(context.chapter&&context.mood)
-  await page.click('#docMarked')
+  await marksPanel(page)
   assert((await page.locator('#docMarks').innerText()).includes(context.book+' · '+context.chapter))
 })
 
@@ -922,12 +944,12 @@ scenario('1.1.0 ayraçları korunur, konumu unutmak notları sessizce silmez',as
   })
   await open(page,file)
   await at(page,3)
-  await page.click('#docMarked')
+  await marksPanel(page)
   assert.equal(await page.locator('#docMarks .mark-go').count(),2)
   await page.click('#docMarks [aria-label="Sayfa 1 ayracını düzenle"]')
   await page.fill('#docNote','saklı not')
   await page.click('#docEditSave')
-  await options(page)
+  await fileMenu(page)
   await page.click('#docForget')
   assert.match(await page.textContent('#docForgetCount')??'',/2 ayraç, 1 notlu/)
   await page.click('#docForgetCancel')
@@ -938,7 +960,7 @@ scenario('1.1.0 ayraçları korunur, konumu unutmak notları sessizce silmez',as
   assert.deepEqual(await record(page),{marks:[0,1],notes:{0:{note:'saklı not'}}})
   await open(page,file)
   await at(page,1)
-  await options(page)
+  await fileMenu(page)
   await page.click('#docForget')
   await page.click('#docForgetAll')
   await close(page)
@@ -984,12 +1006,12 @@ scenario('320 pikselde arama, geçmiş, ayraç düzenleyici ve yazı ayarı sı�
       return !r.width||r.left<0||r.right>innerWidth+1||r.top<0||r.bottom>innerHeight+1
     }),ids)
     assert.deepEqual(outside,[])
-    assert(await page.evaluate(()=>['viewer','docFinder','docMarks','docEditor','docTrail','docOptions'].every(id=>{
+    assert(await page.evaluate(()=>['viewer','docMenu','docFinder','docMarks','docEditor','docTrail','docOptions'].every(id=>{
       const node=document.getElementById(id)!
       return node.scrollWidth<=node.clientWidth+1
     })),'yatay taşma')
   }
-  const bottom=['docPrev','docNumber','docNext','docMark','docMarked','docMusic']
+  const bottom=['docPrev','docNumber','docNext','docMark','docMusic']
   await open(page,file)
   await shows(page,'Bir satırı')
   await jump(page,3)
@@ -997,15 +1019,192 @@ scenario('320 pikselde arama, geçmiş, ayraç düzenleyici ve yazı ayarı sı�
   await fits('docQuery','docScope','docScanStart','docScanStatus',...bottom)
   await result(page,1);await at(page,1)
   await fits('docHits','docHere','docHome',...bottom)
-  await page.click('#docMarked')
+  await marksPanel(page)
   await page.click('#docMarks .mark-new')
   await fits('docNote','docTag','docTrack','docEditCancel','docEditSave',...bottom)
   await page.fill('#docNote','uzunbirkelime'.repeat(30))
   await page.fill('#docTag','etiket'.repeat(6))
   await page.click('#docEditSave')
-  await page.click('#docMarked')
+  await marksPanel(page)
   await fits(...bottom)
-  await page.click('#docMarked')
   await options(page)
   await fits('docFont','docLeading','docWidth',...bottom)
+  await fileMenu(page)
+  await fits('docOpen','docForget',...bottom)
 },{width:320,height:640})
+
+// ---------------------------------------------------------------- Sade okuyucu
+
+/** Panellerin dışında görünen kalıcı denetimler. */
+const permanent=(page:Page)=>page.locator('#viewer').evaluate(root=>
+  [...root.querySelectorAll<HTMLElement>('.folio-top button,.folio-bottom button,.folio-bottom input')]
+    .filter(node=>node.getClientRects().length).map(node=>node.id))
+/** Görünen denetimlerden adı olmayanlar. */
+const unnamed=(page:Page)=>page.locator('#viewer').evaluate(root=>
+  [...root.querySelectorAll<HTMLInputElement>('button,input,select,textarea')]
+    .filter(node=>node.getClientRects().length)
+    .filter(node=>!(node.getAttribute('aria-label')||node.textContent?.trim()||node.labels?.[0]?.textContent?.trim()))
+    .map(node=>node.id||node.outerHTML.slice(0,80)))
+const openPanels=(page:Page)=>page.evaluate(()=>['docMenu','docOptions','docFinder','docMarks','docEditor'].filter(id=>!document.getElementById(id)!.hidden))
+const focused=(page:Page)=>page.evaluate(()=>document.activeElement?.id??'')
+const fixed=['docMenuButton','docFind','docPrefs','docClose']
+
+scenario('Kalıcı denetimler belgeye göre azalır ve hepsinin adı vardır',async page=>{
+  await open(page,save('cok.pdf',pdf(3)))
+  await drawn(page)
+  assert.equal(await focused(page),'viewer','açılışta bir düğme seçili görünüyor')
+  assert.deepEqual(await permanent(page),[...fixed,'docPrev','docNumber','docNext','docMark','docMusic'])
+  assert.equal(await page.locator('#docMarked').count(),0)
+  assert.deepEqual(await unnamed(page),[])
+  await open(page,save('tek.md','# Tek sayfa\n\nkısa metin'))
+  await shows(page,'kısa metin')
+  assert.deepEqual(await permanent(page),[...fixed,'docMark','docMusic'])
+  assert.equal(await page.getAttribute('#docMenuButton','aria-label'),'Belge menüsü: tek.md')
+  assert.equal(await page.locator('#docIcon svg.lucide-file-text').count(),1)
+  await open(page,save('resim.png',PIXEL))
+  await page.waitForFunction(()=>document.querySelector<HTMLImageElement>('#docPage img')?.naturalWidth===1)
+  assert.deepEqual(await permanent(page),['docMenuButton','docPrefs','docClose','docMark','docMusic'])
+  assert.equal(await page.locator('#docIcon svg.lucide-image').count(),1)
+  await page.keyboard.press('Control+f')
+  assert.deepEqual(await openPanels(page),[])
+  await refused(page,save('kirik.pdf','%PDF-1.4\nbozuk'))
+  assert.deepEqual(await permanent(page),['docMenuButton','docClose','docMusic'])
+  await fileMenu(page)
+  assert.equal(await page.locator('#docForget').isVisible(),false)
+  await Promise.all([page.waitForEvent('filechooser'),page.click('#docOpen')])
+  assert.deepEqual(await openPanels(page),[])
+})
+
+scenario('Belge menüsü dosya işlemlerini, Aa yalnız görünümü taşır',async page=>{
+  await open(page,save('menu.pdf',pdf(3)))
+  await drawn(page)
+  await fileMenu(page)
+  for(const id of ['docOpen','pdfText','docLink','docForget'])assert.equal(await page.locator('#docMenu #'+id).isVisible(),true,id)
+  await options(page)
+  assert.deepEqual(await openPanels(page),['docOptions'])
+  assert.deepEqual(await page.locator('#docOptions').evaluate(node=>[...node.querySelectorAll('button,input,select')].map(n=>n.id)),
+    ['docMinus','docReset','docPlus','docTone','docFont','docLeading','docWidth'])
+  await fileMenu(page)
+  await page.check('#pdfText')
+  await shows(page,'yaprak1')
+  assert.deepEqual(await openPanels(page),[],'seçimden sonra menü metni örtüyor')
+  await open(page,save('menu.txt','düz metin'))
+  await shows(page,'düz metin')
+  await fileMenu(page)
+  assert.equal(await page.locator('#pdfTextLabel').isVisible(),false)
+  assert.equal(await page.locator('#docLinkLabel').isVisible(),false)
+  assert.equal(await page.locator('#docForget').isVisible(),true)
+  assert.deepEqual(await unnamed(page),[])
+})
+
+scenario('Paneller tek tek açılır, metne dokunma ve Escape ile kapanır, klavyeyle kullanılır',async page=>{
+  await open(page,save('panel.epub',pack(epubParts(chapters('Bir','İki')))))
+  await shows(page,'Bir')
+  for(const id of ['docMenuButton','docPrefs','docMark']){
+    await page.click('#'+id)
+    assert.equal((await openPanels(page)).length,1)
+    assert.equal(await page.getAttribute('#'+id,'aria-expanded'),'true')
+    await page.locator('#docScroll').click({position:{x:5,y:5}})
+    assert.deepEqual(await openPanels(page),[])
+    assert.equal(await page.getAttribute('#'+id,'aria-expanded'),'false')
+    await page.click('#'+id);await page.click('#'+id)
+    assert.deepEqual(await openPanels(page),[])
+  }
+  // Arama metne dokununca açık kalır.
+  await page.click('#docFind')
+  await page.locator('#docScroll').click({position:{x:5,y:5}})
+  assert.deepEqual(await openPanels(page),['docFinder'])
+  await page.keyboard.press('Escape')
+  assert.deepEqual(await openPanels(page),[])
+  // Klavye: açınca ilk denetim odaklanır, Escape düğmeye döndürür.
+  for(const [button,first] of [['docMenuButton','docOpen'],['docPrefs','docMinus'],['docMark','']]){
+    await page.focus('#'+button)
+    await page.keyboard.press('Enter')
+    if(first)assert.equal(await focused(page),first)
+    else assert(await page.evaluate(()=>document.activeElement?.classList.contains('mark-toggle')))
+    await page.keyboard.press('Escape')
+    assert.equal(await focused(page),button)
+    assert.equal(await isOpen(page),true)
+  }
+  await page.keyboard.press('Enter');await page.keyboard.press('Enter')
+  assert.deepEqual((await record(page)).marks,[0])
+  assert(await page.evaluate(()=>document.activeElement?.textContent==='İşareti kaldır'))
+  await page.keyboard.press('Enter')
+  assert.deepEqual((await record(page)).marks,[])
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(()=>!document.querySelector<HTMLDialogElement>('#viewer')!.open)
+})
+
+scenario('Otomatik sayfa açıkken eşleme kutusu gösterilmez, nedeni yazılır',async page=>{
+  await page.click('#options')
+  await page.check('#auto')
+  await page.click('#apply')
+  await open(page,save('zamanli.pdf',pdf(2)))
+  await drawn(page)
+  await fileMenu(page)
+  assert.equal(await page.locator('#docLink').isVisible(),false)
+  assert.match(await page.textContent('#docLinkTitle')??'',/otomatik sayfayı kapat/)
+})
+
+/** Android kabuğunun taklidi: geri, yerel taraf istemediyse sisteme kalır; dosya ACTION_VIEW gibi gelir. */
+async function android(page:Page,path:string){
+  const bytes=readFileSync(path)
+  await page.addInitScript(({data,size,name})=>{
+    let waiting=false
+    const shell={calls:[] as boolean[],system:0,
+      back(){if(this.calls.at(-1))window.dispatchEvent(new Event('kita-back'));else this.system++},
+      view(){waiting=true;window.dispatchEvent(new Event('kita-document'))}}
+    const info=async()=>({}),idle=async()=>({state:'paused'})
+    Object.assign(window,{shell,Capacitor:{isNativePlatform:()=>true,Plugins:{
+      Reading:{info,setup:info,forget:info,open:info,status:idle,pause:idle,play:idle},
+      Documents:{pick:async()=>({}),pending:async()=>{const sent=waiting;waiting=false;return sent?{id:'1',name,size}:{}},
+        read:async()=>({data}),close:async()=>{},
+        reading:async({open}:{open:boolean})=>{shell.calls.push(open)}}}}})
+  },{data:bytes.toString('base64'),size:bytes.length,name:basename(path)})
+  await page.route('**/library.json',async route=>route.fulfill({response:await page.request.get(url+'/library')}))
+  await start(page)
+}
+type Shell={calls:boolean[],system:number,back:()=>void,view:()=>void}
+const shell=<T>(page:Page,run:(s:Shell)=>T)=>page.evaluate('('+run+')(window.shell)') as Promise<T>
+const claimed=(page:Page,value:boolean)=>page.waitForFunction(v=>(window as unknown as {shell:Shell}).shell.calls.at(-1)===v,value)
+
+scenario('Android geri önce açık paneli, sonra belgeyi kapatır; ana ekranda sisteme kalır',async page=>{
+  await android(page,save('android-geri.pdf',pdf(3)))
+  const back=()=>shell(page,s=>s.back())
+  await back()
+  assert.equal(await shell(page,s=>s.system),1,'ana ekranda geri sisteme kalmadı')
+  await shell(page,s=>s.view())
+  await drawn(page)
+  await claimed(page,true)
+  await jump(page,2)
+  for(const [opener,panel] of [['docMenuButton','docMenu'],['docPrefs','docOptions'],['docFind','docFinder'],['docMark','docMarks']]){
+    await page.click('#'+opener)
+    await page.waitForSelector('#'+panel+':not([hidden])')
+    await back()
+    await page.waitForSelector('#'+panel,{state:'hidden'})
+    assert.equal(await isOpen(page),true,panel+' açıkken geri belgeyi de kapattı')
+    assert.equal(await focused(page),opener)
+  }
+  // Not taslağı: geri, Vazgeç gibi davranır.
+  await marksPanel(page)
+  await page.click('.mark-new')
+  await page.fill('#docEditor textarea',SECRET+' taslak')
+  await back()
+  await page.waitForSelector('#docEditor',{state:'hidden'})
+  assert.equal(await isOpen(page),true)
+  assert.equal(await page.evaluate(()=>Object.values(localStorage).some(v=>v.includes('taslak'))),false)
+  await back()
+  await page.waitForFunction(()=>!document.querySelector<HTMLDialogElement>('#viewer')!.open)
+  await claimed(page,false)
+  await back()
+  assert.equal(await shell(page,s=>s.system),2,'belge kapandıktan sonra geri sisteme dönmedi')
+  // Geriyle kapatmak konumu korur; Kapat düğmesi de geri tuşunu bırakır.
+  // Dialog kapanış olayı bir sonraki karede gelir; insan bu kadar hızlı yeniden açamaz.
+  await page.waitForFunction(()=>!document.querySelector('#docName')!.textContent)
+  await shell(page,s=>s.view())
+  await claimed(page,true)
+  await at(page,2)
+  await close(page)
+  await claimed(page,false)
+},{width:320,height:700})

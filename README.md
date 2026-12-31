@@ -1,8 +1,8 @@
 # Kıta
 
-## [↓ Android için APK indir](https://github.com/Anthriel01/adaptif-kitap-muzigi/releases/latest/download/Kita.apk)
+## [↓ Android için APK indir](https://github.com/Anthriel01/Kita/releases/latest/download/Kita.apk)
 
-**Android 7 ve üzeri** · [Sürüm notları ve SHA-256](https://github.com/Anthriel01/adaptif-kitap-muzigi/releases/latest) · [Spotify App Remote kurulumu](docs/ANDROID.md)
+**Android 7 ve üzeri** · [Sürüm notları ve SHA-256](https://github.com/Anthriel01/Kita/releases/latest) · [Spotify App Remote kurulumu](docs/ANDROID.md)
 
 1. Telefonda **Kita.apk** dosyasını açıp yükle. Android sorarsa yalnızca indirdiğin uygulamaya bu kurulum için izin ver.
 2. Kitabını ve basılı sayfanı seç. Oynat düğmesi Spotify bağlantısını açar. İlk kullanım için API anahtarı veya PDF gerekmez.
@@ -15,12 +15,13 @@ Kıta, Witcher kitaplarını okurken bulunduğun sahnenin atmosferine göre müz
 Üstteki klasör düğmesiyle dosya aç. PC’de **Ctrl+O** veya sürükleyip bırakma, Android’de dosya yöneticisinden **Birlikte aç → Kıta** da kullanılabilir. Telefonunda Kıta listelenmezse dosyayı uygulamanın içinden seç.
 
 - PDF, EPUB, Markdown, TXT, HTML, DOCX, ODT, XLSX, PPTX, CBZ, görseller, tablolar ve kaynak kodu.
-- **Aa** menüsünden boyutu, zemini, yazı ailesini, satır aralığını ve metin genişliğini değiştir. PDF’yi metin olarak da okuyabilirsin.
+- Üstteki **dosya adı** belge menüsünü açar: başka dosya aç, kayıtlı konumu unut; PDF için ayrıca metin görünümü ve kitapla sayfa eşleme.
+- **Aa** yalnızca görünümü değiştirir: boyut ve zemin; metin belgelerinde yazı ailesi, satır aralığı ve metin genişliği.
 - Büyüteç açık sayfada veya **Belgede ara** ile kaldığın yere kadar Türkçe arar. Sonraki sayfalar, sen **Tüm belge**yi seçmedikçe taranmaz.
 - Sonuçtan veya ayraçtan göz atarken okuma konumun ve müzik değişmez. **Kaldığım yere dön** veya **Buradan devam et**.
-- Ayraçlara kısa not, karakter etiketi ve o anki parçayı ekleyebilirsin. Eşlenmiş PDF’de sahne bilgisi de saklanır.
+- Alttaki tek **ayraç** düğmesi sayfayı işaretleme, not ve ayraç listesini birlikte açar. Nota karakter etiketi ve o anki parçayı ekleyebilirsin. Eşlenmiş PDF’de sahne bilgisi de saklanır.
 - Aynı dosyayı yeniden seçince konum, ayraçlar ve notlar bu cihazda geri gelir. Dosya adı, içeriği ve notların sunucuya gönderilmez.
-- Nota düğmesi ana ekrandaki müziği kontrol eder. Otomatik sayfa kapalıysa PDF için **Aa → seçili kitapla sayfayı eşle** seçeneği görünür. Yalnızca aynı baskı ve sayfa düzeninde etkinleştir.
+- Nota düğmesi ana ekrandaki müziği kontrol eder. Otomatik sayfa kapalıysa PDF’nin belge menüsünde **… ile sayfayı eşle** seçeneği kullanılabilir. Yalnızca aynı baskı ve sayfa düzeninde etkinleştir.
 
 [Desteklenen biçimler, sınırlar ve gizlilik](docs/READER.md)
 

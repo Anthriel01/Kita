@@ -1,33 +1,40 @@
 body:has(#viewer[open]){overflow:hidden}
 #viewer{inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;border:0;border-radius:0;background:var(--bg);color:var(--ink);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overflow:hidden}
 #viewer[open]{display:flex;flex-direction:column}
+#viewer:focus-visible{outline:none}
 #viewer[data-tone=cream]{color-scheme:light;--bg:#f3eddd;--panel:#ece3cb;--ink:#382f25;--muted:#685747;--gold:#824328;--line:#cfbfa6}
 #viewer[data-tone=day]{color-scheme:light;--bg:#fff;--panel:#f6f5f2;--ink:#191e26;--muted:#485160;--gold:#814128;--line:#dbdcdc}
 #viewer[data-tone=night]{color-scheme:dark;--bg:#101213;--panel:#191c1e;--ink:#dfded9;--muted:#abaaab;--gold:#e2bd86;--line:#373739}
-.folio-top,.folio-bottom,#docSearch,.folio-zoom,#docMarks{display:flex;align-items:center;gap:6px}
-.folio-top,.folio-bottom,#docSearch,#docMarks,#docOptions,#docNotice{padding:8px max(12px,calc((100% - 1020px)/2));border-bottom:1px solid var(--line);background:var(--panel)}
+.folio-top,.folio-bottom,#docSearch,.folio-zoom,#docMarks,#docPager{display:flex;align-items:center;gap:6px}
+.folio-top,.folio-bottom,#docSearch,#docMarks,#docMenu,#docOptions,#docNotice{padding:8px max(12px,calc((100% - 1020px)/2));border-bottom:1px solid var(--line);background:var(--panel)}
 .folio-top,.folio-bottom{flex:none}
-.folio-name{flex:1;min-width:0}
+#viewer #docMenuButton{display:flex;justify-content:flex-start;gap:8px;flex:1;min-width:0;padding:0 4px;text-align:left}
+#docIcon{display:flex;color:var(--gold)}
+.folio-name{min-width:0}
 .folio-name small{display:block;font-size:10px;font-weight:700;letter-spacing:2px;color:var(--gold)}
 .folio-name strong{display:block;font-size:15px;font-weight:500;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
-.folio-bottom{border-bottom:0;border-top:1px solid var(--line);justify-content:center}
-#docMusic{margin-left:auto}
-#docNext{margin-right:auto}
-#viewer button{min-width:38px;color:var(--ink)}
+.folio-bottom{border-bottom:0;border-top:1px solid var(--line);justify-content:flex-end}
+#docPager{margin-right:auto}
+#viewer button{min-width:44px;color:var(--ink)}
 #viewer button:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}
-#viewer [aria-pressed=true]{background:var(--bg);color:var(--gold)}
-#docMark[aria-pressed=true] svg{fill:currentColor}
+#viewer :is([aria-pressed=true],[aria-expanded=true]){background:var(--bg);color:var(--gold)}
+#docMark[data-marked]{color:var(--gold)}
+#docMark[data-marked] svg{fill:currentColor}
 #viewer input,#viewer select{font-size:16px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px}
 #docJump{display:flex;align-items:center;gap:5px;color:var(--muted);white-space:nowrap;font-size:14px}
 #docNumber{width:66px;text-align:center;appearance:textfield}
 #docNumber::-webkit-inner-spin-button,#docNumber::-webkit-outer-spin-button{appearance:none}
 #docOptions,#docMarks{max-height:42dvh;overflow:auto}
+#docMenu{display:flex;flex-direction:column;gap:2px;flex:0 1 auto;min-height:0;max-height:60dvh;overflow:auto}
+#docMenu>*{flex:none}
+#viewer #docMenu>button,#docMenu>label{width:100%;max-width:420px;display:flex;align-items:center;justify-content:flex-start;gap:12px;min-height:44px;padding:0 8px;border-radius:8px;text-align:left;font-size:15px}
+#docMenu>label{cursor:pointer}
+#docMenu>label:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+#docMenu input{width:18px;height:18px;flex:none;margin-left:auto}
 #docEditor{max-height:62dvh;overflow:auto}
-#docOptions label{display:flex;align-items:center;gap:10px;min-height:42px}
-#docOptions input{width:18px;height:18px}
 #docTone{width:auto;margin-left:auto}
 #docSearch input{flex:1;min-width:0}
-#docForget,#docMatches,#docNotice{font-size:14px;color:var(--gold)}
+#docMatches,#docNotice{font-size:14px;color:var(--gold)}
 #docMarks{flex-wrap:wrap;font-size:14px}
 #docMarks button{padding:0 14px;background:var(--bg)}
 #docScroll{flex:1;overflow:auto;overscroll-behavior:contain;min-height:0;padding:12px;scrollbar-color:var(--line) transparent}
@@ -54,7 +61,8 @@ body:has(#viewer[open]){overflow:hidden}
 #docType select{flex:1;min-width:128px;width:auto}
 #docForgetAsk{font-size:14px}
 #docForgetAsk p{flex-basis:100%}
-#viewer :is(#docForgetAsk button,#docScan button,#docTrail button,#docEditor button,.mark-row button,.mark-new){padding:0 12px;border:1px solid var(--line);background:var(--bg);font-size:14px}
+#viewer :is(#docForgetAsk button,#docScan button,#docTrail button,#docEditor button,.mark-row button,.mark-actions button){padding:0 12px;border:1px solid var(--line);background:var(--bg);font-size:14px}
+#docBack,#viewer .mark-actions button,#viewer .mark-row button:not(.mark-go){display:inline-flex;align-items:center;justify-content:center;gap:8px}
 #docFinder{display:flex;flex-direction:column;flex:0 1 auto;min-height:0;background:var(--panel)}
 #docScan,#docTrail{flex:none;padding:8px max(12px,calc((100% - 1020px)/2));border-bottom:1px solid var(--line);background:var(--panel)}
 #docScope{flex:1 1 210px;min-width:0}
@@ -69,7 +77,9 @@ body:has(#viewer[open]){overflow:hidden}
 #docPreview{flex:1;min-width:130px}
 #docPreview:empty{min-width:0}
 #viewer:has(#docEditor:not([hidden])) #docTrail{display:none}
-#docMarks>.mark-new,.mark-row{flex-basis:100%}
+#docMarks>.mark-actions,.mark-row{flex-basis:100%}
+.mark-actions{display:flex;flex-wrap:wrap;gap:6px}
+.mark-actions button{flex:1 1 150px}
 .mark-row{display:flex;gap:6px;align-items:stretch;min-width:0}
 .mark-row .mark-go{flex:1;min-width:0}
 #docEditor{display:flex;flex-direction:column;gap:8px;flex:0 1 auto;min-height:0;padding:10px max(12px,calc((100% - 1020px)/2));border-top:1px solid var(--line);background:var(--panel)}
@@ -86,4 +96,4 @@ body:has(#viewer[open]){overflow:hidden}
 #viewer[data-width=narrow] #docPage{max-width:56ch;padding-inline:clamp(20px,8vw,64px)}
 #viewer[data-width=wide] #docPage{max-width:112ch;padding-inline:clamp(0px,1vw,12px)}
 #viewer #docPage.graphic{max-width:none;padding:0}
-@media(max-width:420px){#docPreview:not(:empty){flex-basis:100%}.folio-top,.folio-bottom{gap:1px;padding:5px 8px}#docNumber{width:53px}#docCount{font-size:12px}#viewer button{min-width:36px}.folio-name strong{font-size:14px}}
+@media(max-width:420px){#docPreview:not(:empty){flex-basis:100%}.folio-top,.folio-bottom,#docPager{gap:2px}.folio-top,.folio-bottom{padding:5px 6px}#docNumber{width:53px}#docCount{font-size:12px}.folio-name strong{font-size:14px}}

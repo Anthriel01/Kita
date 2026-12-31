@@ -1,5 +1,18 @@
 # Kıta ilerleme kaydı
 
+## 1.2.1 (versionCode 4)
+
+Okuma ekranı sadeleştirildi; yeni özellik yok.
+
+- Dosya işlemleri dosya adındaki belge menüsünde: başka dosya aç, konumu unut; PDF’de metin görünümü ve sayfa eşleme.
+- **Aa** yalnızca görsel okuma ayarları.
+- İki ayraç simgesi tek düğme oldu: işaretleme, not ve liste aynı panelde. İşaretlemek artık iki dokunuş.
+- Kalıcı düğme sayısı çok sayfalı belgede 9’dan 8’e, tek sayfalıda 6’ya indi. Tek sayfada gezinme gizlenir.
+- Paneller tek tek açılır. Escape veya Android geri açık paneli, sonraki basış belgeyi kapatır. Metne dokunmak yalnızca belge menüsü, Aa ve ayraç listesini kapatır; arama ve not açık kalır.
+- Android geri düzeltmesi: ilk imzalı APK’da Android 15 emülatöründe geri, panel açıkken uygulamayı arka plana attı. Capacitor geri tuşunu web içeriğine iletmiyor. `DocumentsPlugin.kt` yalnız okuyucu açıkken `OnBackPressedCallback` ile devralıyor, `app/main.ts` bunu okuyucunun kapanışına bağlıyor.
+- Kod: `app/reader-icons.ts`, `app/reader.ts`, `app/reader-notes.ts`, `app/index.html`, `app/reader.css`.
+- 32 birim ve paket testi, 8 ana arayüz senaryosu, 39 okuyucu senaryosu (4’ü sadeleştirme, 1’i Android geri için yeni) ve mobil paketleme geçti. PDF ve tek sayfa Markdown 320 px ile masaüstünde gözle kontrol edildi. Android 15 emülatöründe imzalı APK ile dosya yöneticisinden açılan PDF’de ilk Geri menüyü, ikincisi belgeyi kapattı. Markdown notunda klavyeyi kapatınca metin korundu. 1.2.0’dan güncellemede PDF konumu ve ayraç korundu. Fiziksel cihazda denenmedi.
+
 ## 1.2.0 (versionCode 3)
 
 - Spoiler korumalı belge araması: varsayılan olarak kaldığın sayfada biter, tüm belge yalnızca bilinçli seçimle. İptal edilebilir, en fazla 100 sonuç sayfası.

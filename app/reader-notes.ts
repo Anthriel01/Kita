@@ -1,5 +1,6 @@
 // Notlu ayraçlar. Metin yalnızca textContent/value ile yazılır ve bu cihazdan çıkmaz.
 import {cleanNote,type Note,type SavedTrack,type SceneContext} from './reader-store.ts'
+import {icon,drawIcons} from './reader-icons.ts'
 
 type Api={
   data:()=>{marks:number[],notes:Record<string,Note>}
@@ -22,10 +23,12 @@ export function createNotes(api:Api){
   const withTrack=el<HTMLInputElement>('docTrack'),remove=el<HTMLButtonElement>('docEditDelete')
   let editing=-1,track:SavedTrack|undefined,context:SceneContext|undefined
 
-  function button(label:string,action:()=>void,name=label){
+  function button(label:string,action:()=>void,name=label,symbol=''){
     const node=document.createElement('button')
     node.type='button';node.textContent=label
+    if(symbol)node.prepend(icon(symbol))
     node.setAttribute('aria-label',name)
+    node.title=name
     node.onclick=action
     return node
   }
@@ -35,6 +38,7 @@ export function createNotes(api:Api){
     node.dataset.armed='1'
     node.textContent='Silmeyi onayla'
     node.setAttribute('aria-label','Silmeyi onayla')
+    node.title='Silmeyi onayla'
   }
   function drop(n:number){
     const d=api.data(),at=d.marks.indexOf(n)
@@ -50,11 +54,20 @@ export function createNotes(api:Api){
   }
   function draw(){
     const d=api.data(),current=api.page(),active=d.marks.includes(current),noted=!!d.notes[current]
-    mark.setAttribute('aria-pressed',String(active))
-    mark.title=noted?'Ayraç notunu aç':active?'Ayracı kaldır':'Ayraç ekle'
+    mark.toggleAttribute('data-marked',active)
+    mark.title=active?'Ayraçlar · bu sayfa işaretli':'Ayraçlar'
     mark.setAttribute('aria-label',mark.title)
-    const head=button(noted?'Bu sayfanın notunu düzenle':'Bu sayfaya not ekle',()=>edit(api.page()))
-    head.className='mark-new'
+    const head=document.createElement('div')
+    head.className='mark-actions'
+    // Notlu sayfanın işareti tek dokunuşla kaldırılmaz; listeden veya düzenleyiciden onayla silinir.
+    if(!noted){
+      const flip=button(active?'İşareti kaldır':'Bu sayfayı işaretle',toggle,undefined,active?'bookmark-minus':'bookmark-plus')
+      flip.className='mark-toggle'
+      head.append(flip)
+    }
+    const write=button(noted?'Notu düzenle':'Not ekle',()=>edit(api.page()),undefined,'pencil')
+    write.className='mark-new'
+    head.append(write)
     list.replaceChildren(head)
     const shown=d.marks.filter(n=>n<api.count())
     if(!shown.length)list.append('Henüz ayraç yok.')
@@ -70,10 +83,18 @@ export function createNotes(api:Api){
         small.textContent=line
         go.append(small)
       }
-      const erase:HTMLButtonElement=button('Sil',()=>armed(erase,()=>drop(n)),'Sayfa '+(n+1)+' ayracını sil')
-      row.append(go,button('Düzenle',()=>edit(n),'Sayfa '+(n+1)+' ayracını düzenle'),erase)
+      const erase:HTMLButtonElement=button('',()=>armed(erase,()=>drop(n)),'Sayfa '+(n+1)+' ayracını sil','trash-2')
+      row.append(go,button('',()=>edit(n),'Sayfa '+(n+1)+' ayracını düzenle','pencil'),erase)
       list.append(row)
     }
+    drawIcons()
+  }
+  function toggle(){
+    const n=api.page(),d=api.data()
+    if(d.notes[n])return
+    if(d.marks.includes(n))drop(n)
+    else {add(n);api.save();draw()}
+    list.querySelector<HTMLElement>('.mark-toggle')?.focus({preventScroll:true})
   }
   function edit(n:number){
     const d=api.data(),saved=d.notes[n]
@@ -91,6 +112,7 @@ export function createNotes(api:Api){
     remove.removeAttribute('aria-label')
     delete remove.dataset.armed
     api.show(editor)
+    text.focus({preventScroll:true})
   }
   function close(){
     editing=-1
@@ -107,6 +129,7 @@ export function createNotes(api:Api){
     else delete d.notes[n]
     close()
     api.save();draw()
+    mark.focus({preventScroll:true})
   }
   remove.onclick=()=>{
     const n=editing
@@ -114,16 +137,6 @@ export function createNotes(api:Api){
     if(api.data().notes[n])armed(remove,erase)
     else erase()
   }
-  el('docEditCancel').onclick=close
-  return {
-    draw,close,
-    /** Alt çubuktaki ayraç düğmesi. Notlu ayraç silinmez, düzenleyici açılır. */
-    toggle(){
-      const n=api.page(),d=api.data()
-      if(d.notes[n])edit(n)
-      else if(d.marks.includes(n))drop(n)
-      else {add(n);api.save();draw()}
-    },
-    editing:()=>!editor.hidden
-  }
+  el('docEditCancel').onclick=()=>{close();mark.focus({preventScroll:true})}
+  return {draw,close,editing:()=>!editor.hidden}
 }

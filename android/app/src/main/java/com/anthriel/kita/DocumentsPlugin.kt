@@ -8,11 +8,14 @@ import android.net.Uri
 import android.os.Process
 import android.provider.OpenableColumns
 import android.util.Base64
+import android.webkit.WebView
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.ActivityResult
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
+import com.getcapacitor.WebViewListener
 import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
 import java.io.File
@@ -76,7 +79,26 @@ class DocumentsPlugin : Plugin() {
     private var picking = false
     private val folder get() = File(context.cacheDir, "documents")
 
+    // Enabled only while the reader is open, so Back keeps its system behaviour everywhere else.
+    private val back = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            if (bridge.webView.url?.startsWith(bridge.localUrl + "/") == true) {
+                bridge.triggerWindowJSEvent("kita-back")
+            } else {
+                isEnabled = false
+                activity.onBackPressedDispatcher.onBackPressed()
+            }
+        }
+    }
+
     override fun load() {
+        activity.onBackPressedDispatcher.addCallback(activity, back)
+        // A reloaded page has no open reader until it says so again.
+        bridge.addWebViewListener(object : WebViewListener() {
+            override fun onPageStarted(webView: WebView) {
+                back.isEnabled = false
+            }
+        })
         // Copies left behind by a killed process.
         worker.execute { folder.deleteRecursively() }
     }
@@ -99,6 +121,15 @@ class DocumentsPlugin : Plugin() {
     private fun offer(uri: Uri) {
         incoming.set(uri)
         bridge.triggerWindowJSEvent("kita-document")
+    }
+
+    @PluginMethod
+    fun reading(call: PluginCall) {
+        val visible = call.getBoolean("open") == true
+        activity.runOnUiThread {
+            back.isEnabled = visible
+            call.resolve()
+        }
     }
 
     @PluginMethod

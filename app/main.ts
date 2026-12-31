@@ -470,7 +470,7 @@ function initDocuments(host:import('./reader.ts').ReaderHost){
   type Documents={
     pick():Promise<Handle|{}>,pending():Promise<Handle|{}>,
     read(data:{id:string,offset:number}):Promise<{data:string}>,
-    close(data:{id:string}):Promise<void>
+    close(data:{id:string}):Promise<void>,reading(data:{open:boolean}):Promise<void>
   }
   const docs=(window as Window & {Capacitor?:{Plugins?:{Documents?:Documents}}}).Capacitor?.Plugins?.Documents
   const input=$<HTMLInputElement>('documentFile'),viewer=$<HTMLDialogElement>('viewer')
@@ -531,6 +531,9 @@ function initDocuments(host:import('./reader.ts').ReaderHost){
   if(mobile&&docs){
     const pending=()=>void receive(false).catch(report)
     window.addEventListener('kita-document',pending)
+    // Android geri tuşunu yalnız okuyucu açıkken devral; kapalıyken sistem davranışı sürer.
+    new MutationObserver(()=>void docs.reading({open:viewer.open})).observe(viewer,{attributeFilter:['open']})
+    window.addEventListener('kita-back',()=>void module?.then(reader=>reader.stepBack()))
     pending()
   }
 }
