@@ -5,6 +5,8 @@ import {openArchive,imageType} from './archives.ts'
 export type DocumentSource={
   count:number
   render(index:number,width:number,text:boolean):Promise<HTMLElement>
+  /** Arama için sayfa metni. Çizim yapmaz, görsel yüklemez. Görsel belgelerde yoktur. */
+  text?(index:number):Promise<string>
   dispose():void
 }
 const noop=()=>{}
@@ -42,10 +44,12 @@ function tableSource(text:string,delimiter:string):DocumentSource{
     }else value+=ch
   }
   const size=150
-  return {count:Math.max(1,Math.ceil((rows.length-1)/size)),dispose:noop,async render(i){
+  const body=(i:number)=>rows.slice(i*size+1,i*size+1+size)
+  return {count:Math.max(1,Math.ceil((rows.length-1)/size)),dispose:noop,
+  async text(i){return (i?body(i):[rows[0],...body(i)]).map(row=>row.join(' ')).join('\n')},
+  async render(i){
     const el=document.createElement('article'),table=document.createElement('table')
-    const first=i*size+1
-    for(const [n,values] of [rows[0],...rows.slice(first,first+size)].entries()){
+    for(const [n,values] of [rows[0],...body(i)].entries()){
       const tr=table.insertRow()
       for(const value of values){
         const cell=document.createElement(n?'td':'th')
@@ -66,14 +70,19 @@ async function pdf(file:File):Promise<DocumentSource>{
   try{
     const doc=await task.promise
     let drawing:ReturnType<import('pdfjs-dist').PDFPageProxy['render']>|undefined
-    return {count:doc.numPages,dispose(){drawing?.cancel();void task.destroy()},async render(i,width,text){
+    const words=async(page:import('pdfjs-dist').PDFPageProxy)=>(await page.getTextContent()).items
+      .map(x=>'str' in x?x.str+(x.hasEOL?'\n':' '):'').join('').normalize('NFC').trim()
+    return {count:doc.numPages,dispose(){drawing?.cancel();void task.destroy()},
+    async text(i){
+      const page=await doc.getPage(i+1)
+      try{return await words(page)}finally{page.cleanup()}
+    },
+    async render(i,width,text){
       drawing?.cancel()
       const page=await doc.getPage(i+1)
       try{
         if(text){
-          const content=await page.getTextContent()
-          const str=content.items.map(x=>'str' in x?x.str+(x.hasEOL?'\n':' '):'').join('')
-          return prose(str.trim()||'Bu sayfada seçilebilir metin yok. PDF görünümüne dönebilirsin.','txt')
+          return prose(await words(page)||'Bu sayfada seçilebilir metin yok. PDF görünümüne dönebilirsin.','txt')
         }
         const base=page.getViewport({scale:1})
         const scale=Math.min(width*Math.min(devicePixelRatio||1,2)/base.width,
@@ -141,5 +150,5 @@ export async function readDocument(file:File):Promise<DocumentSource>{
     chunks.push(text.slice(start,end))
     start=end
   }
-  return {count:chunks.length||1,dispose:noop,async render(i){return prose(chunks[i]||'',kind)}}
+  return {count:chunks.length||1,dispose:noop,async text(i){return chunks[i]||''},async render(i){return prose(chunks[i]||'',kind)}}
 }

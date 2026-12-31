@@ -1,29 +1,53 @@
 import {readDocument,extension,type DocumentSource} from './formats.ts'
+import {fold,matcher} from './reader-text.ts'
+import {parseProgress,packProgress,type Note,type SceneContext} from './reader-store.ts'
+import {createSearch} from './reader-search.ts'
+import {createNotes} from './reader-notes.ts'
 export type ReaderHost={
   book:()=>{title:string,first:number,last:number,timed:boolean}
   follow:(page:number)=>void
   music:()=>void
-  status:()=>{playing:boolean,manual:boolean,name:string,provider:string,error:string}
+  status:()=>{playing:boolean,manual:boolean,name:string,artist:string,provider:string,error:string}
+  scene:(page:number)=>SceneContext|undefined
 }
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 const input=(id:string)=>el<HTMLInputElement>(id)
 const btn=(id:string)=>el<HTMLButtonElement>(id)
 const dialog=el<HTMLDialogElement>('viewer'),area=el('docScroll'),page=el('docPage'),number=input('docNumber')
 const flow=input('pdfText'),link=input('docLink'),query=input('docQuery'),tone=el<HTMLSelectElement>('docTone')
-const prefs=el('docOptions'),search=el('docSearch'),marks=el('docMarks')
+const prefs=el('docOptions'),search=el('docFinder'),marks=el('docMarks'),editor=el('docEditor')
+const trailBar=el('docTrail'),forgetAsk=el('docForgetAsk')
+const looks=['font','leading','width'] as const
+const look={font:el<HTMLSelectElement>('docFont'),leading:el<HTMLSelectElement>('docLeading'),width:el<HTMLSelectElement>('docWidth')}
 const notice=(s='')=>{el('docNotice').textContent=s;el('docNotice').hidden=!s}
 let revision=0,rendering=0,zoom=100,kind='',key='',index=0,scroll=0,ready=false
-let source:DocumentSource|undefined,host:ReaderHost,bookmarks:number[]=[]
+let source:DocumentSource|undefined,host:ReaderHost
+let pins:{marks:number[],notes:Record<string,Note>}={marks:[],notes:{}}
 let musicTimer=0,scrollTimer=0,resizeTimer=0
+/** Geçmişteki bir yer. `visit`: oraya dönmek önizlemeyi sürdürür, gerçek konumu taşımaz. */
+type Stop={index:number,scroll:number,top:number,layout:string,visit:boolean}
+// `anchor` doluyken ekrandaki sayfa yalnızca önizlemedir; kayıtlı gerçek konum odur.
+let anchor:Stop|undefined,trail:Stop[]=[],visitStart=0,forgotten=false
+// Sayfa içi arama kaydırmadan önceki yer ve aramanın getirdiği nokta.
+let lookout:{from:Stop,landed:number}|undefined
 const image=()=>['cbz','png','jpg','jpeg','gif','webp'].includes(kind)
 const graphic=()=>kind==='pdf'&&!flow.checked||image()
+const reading=()=>anchor?.index??index
+// Kaydırma oranı geçici paneller kapalıymış gibi ölçülür; geçmiş çubuğu veya arama açıkken konum kaymaz.
+const span=()=>Math.max(1,[trailBar,search,prefs,marks,editor,el('docNotice')]
+  .reduce((height,panel)=>height-panel.offsetHeight,area.scrollHeight-area.clientHeight))
+const layout=()=>[zoom,area.clientWidth,flow.checked,...looks.map(name=>look[name].value)].join()
 function remember(){
   if(!key)return
-  try{localStorage.setItem(key,JSON.stringify({index,scroll,marks:bookmarks}))}catch{notice('Konum bu cihazda kaydedilemedi.')}
+  try{
+    const value=packProgress(forgotten?undefined:anchor??{index,scroll},pins.marks,pins.notes)
+    if(value)localStorage.setItem(key,value)
+    else localStorage.removeItem(key)
+  }catch{notice('Konum ve ayraçlar bu cihazda kaydedilemedi.')}
 }
 function capture(){
   if(!ready||!dialog.open)return
-  scroll=area.scrollTop/Math.max(1,area.scrollHeight-area.clientHeight)
+  scroll=Math.min(1,area.scrollTop/span())
   remember()
 }
 function dispose(){
@@ -31,11 +55,16 @@ function dispose(){
   capture()
   ready=false;rendering++;key=''
   source?.dispose();source=undefined
+  anchor=lookout=undefined;trail=[];visitStart=0;forgotten=false
+  pins={marks:[],notes:{}}
   clearHits()
+  finder.reset()
+  notes.close()
   page.replaceChildren()
   el('docName').textContent=''
   query.value=''
   marks.replaceChildren()
+  forgetAsk.hidden=trailBar.hidden=true
 }
 function music(){
   const s=host.status(),play=btn('docMusic')
@@ -45,35 +74,35 @@ function music(){
   play.setAttribute('aria-pressed',String(s.playing))
 }
 function menu(target?:HTMLElement){
-  for(const item of [prefs,search,marks])item.hidden=item!==target
-  if(!search.hidden)query.focus()
-  else clearHits()
+  for(const item of [prefs,search,marks,editor])item.hidden=item!==target
+  forgetAsk.hidden=true
+  if(search.hidden)clearHits()
 }
 function applyLink(){
   if(!link.checked||kind!=='pdf'||!ready)return
+  if(anchor){notice('Göz atarken müzik ve kitap sayfası değişmez.');return}
   const b=host.book()
   if(index+1<b.first||index+1>b.last)notice('Bu sayfa müzik eşlemesinin dışında.')
   else {notice();host.follow(index+1)}
 }
-function markState(){
-  const active=bookmarks.includes(index)
-  btn('docMark').setAttribute('aria-pressed',String(active))
-  btn('docMark').title=active?'Ayracı kaldır':'Ayraç ekle'
-  btn('docMark').setAttribute('aria-label',btn('docMark').title)
-  marks.replaceChildren()
-  if(!bookmarks.length)marks.textContent='Henüz ayraç yok.'
-  for(const n of bookmarks){
-    const button=document.createElement('button')
-    button.textContent='Sayfa '+(n+1)
-    button.onclick=()=>{menu();void show(n)}
-    marks.append(button)
+function drawTrail(){
+  const last=trail.at(-1),back=btn('docBack')
+  // İlk ziyarette önceki yer ile kalınan yer aynıdır; iki düğme gösterilmez.
+  back.hidden=!last||!!anchor&&!last.visit
+  if(last){
+    back.textContent='← Sayfa '+(last.index+1)
+    back.setAttribute('aria-label','Önceki yere dön: sayfa '+(last.index+1))
   }
+  el('docPreview').textContent=anchor?'Göz atıyorsun · kaldığın yer: sayfa '+(anchor.index+1):''
+  btn('docHere').hidden=btn('docHome').hidden=!anchor
+  btn('docHits').hidden=!anchor||!finder.hasResults()
+  trailBar.hidden=!anchor&&!last
 }
-async function show(n:number,at=0){
+async function show(n:number,at=0,exact?:Stop){
   const doc=source
   if(!doc||!Number.isInteger(n)||n<0||n>=doc.count){number.value=String(index+1);return}
   const ticket=++rendering
-  ready=false
+  ready=false;lookout=undefined
   clearTimeout(scrollTimer)
   clearHits()
   notice()
@@ -82,6 +111,8 @@ async function show(n:number,at=0){
   btn('docPrev').disabled=n===0;btn('docNext').disabled=n===doc.count-1
   el('docCount').textContent='/ '+doc.count
   el('docReset').textContent=zoom+'%'
+  el('docType').hidden=graphic()
+  finder.bound();drawTrail();notes.draw()
   const width=Math.max(160,Math.min(area.clientWidth-24,1000)*zoom/100)
   page.classList.toggle('graphic',graphic())
   page.style.width=graphic()?width+'px':''
@@ -93,15 +124,74 @@ async function show(n:number,at=0){
     page.replaceChildren(content)
     await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()))
     if(ticket!==rendering)return
-    area.scrollTo(0,at*Math.max(0,area.scrollHeight-area.clientHeight))
+    area.scrollTo(0,exact&&exact.layout===layout()?exact.top:at*span())
     ready=true
-    remember();markState();applyLink()
+    remember();applyLink()
     if(!search.hidden)highlight()
   }catch{
     if(ticket!==rendering)return
     page.replaceChildren()
     notice('Bu sayfa gösterilemedi. Başka bir sayfa veya dosya seç.')
   }
+}
+// Çizim sürerken piksel konumu anlamsızdır; boş düzen imzası oran ile geri yüklemeyi seçtirir.
+const here=():Stop=>({index,scroll,top:area.scrollTop,layout:ready?layout():'',visit:!!anchor})
+function push(stop:Stop){
+  trail.push(stop)
+  if(trail.length>30){trail.shift();visitStart=Math.max(0,visitStart-1)}
+}
+const valid=(n:number)=>!!source&&Number.isInteger(n)&&n>=0&&n<source.count
+/** Sayfa numarasıyla atlama. Önizleme dışındaysa okuma konumu da taşınır. */
+function jumpTo(n:number){
+  if(!valid(n)){number.value=String(index+1);return}
+  if(n===index)return
+  capture()
+  push(here())
+  void show(n)
+}
+/** Elle kaydırılmadıysa, aramanın sayfayı kaydırmadan önceki yeri okunan yerdir. */
+function origin():Stop{
+  if(lookout&&Math.abs(area.scrollTop-lookout.landed)<=2)return lookout.from
+  capture()
+  return here()
+}
+/** Arama sonucu veya ayraç ziyareti: gerçek konum ve müzik yerinde kalır.
+    `from`: sonuca kaydırılacağı için aynı sayfa da önizleme sayılır. */
+async function visit(n:number,from?:Stop){
+  if(!valid(n)||!from&&n===index)return
+  if(!from&&anchor?.index===n){home();return}
+  capture()
+  const stop=!anchor&&from||here()
+  const first=!anchor
+  if(first){anchor=stop;visitStart=trail.length}
+  push({...stop,visit:!first})
+  await show(n)
+}
+function back(){
+  capture()
+  const stop=trail.pop()
+  if(!stop)return
+  menu() // Açık aramanın vurgusu geri yüklenen kaydırmayı değiştirmesin.
+  if(!stop.visit)anchor=undefined
+  void show(stop.index,stop.scroll,stop)
+}
+function home(){
+  const stop=anchor
+  if(!stop)return
+  menu()
+  anchor=undefined
+  trail.length=Math.min(trail.length,visitStart)
+  void show(stop.index,stop.scroll,stop)
+}
+/** Önizlenen sayfayı yeni okuma konumu yapar. Eski yer geçmişte kalır. */
+function adopt(){
+  const stop=anchor
+  if(!stop)return
+  anchor=undefined
+  trail=trail.slice(0,visitStart).concat({...stop,visit:false})
+  capture();remember()
+  notice()
+  drawTrail();finder.bound();applyLink()
 }
 let hits:HTMLElement[]=[],hit=-1
 function clearHits(){
@@ -114,21 +204,22 @@ function advance(){
   hits[hit]?.removeAttribute('aria-current')
   hit=(hit+1)%hits.length
   hits[hit].setAttribute('aria-current','true')
+  const from=origin()
   hits[hit].scrollIntoView({block:'center'})
+  lookout={from,landed:area.scrollTop}
   el('docMatches').textContent=(hit+1)+' / '+hits.length
 }
 function highlight(){
   clearHits()
-  const term=query.value.trim()
-  if(!term||!ready)return
-  const pattern=new RegExp(term.toLocaleLowerCase('tr').replace(/[.*+?^$(){}|[\]\\]/g,'\\$&'),'giu')
+  const pattern=matcher(query.value)
+  if(!pattern||!ready)return
   const walker=document.createTreeWalker(page,NodeFilter.SHOW_TEXT)
   const nodes:Node[]=[]
   while(walker.nextNode())nodes.push(walker.currentNode)
   for(const node of nodes){
     const value=node.textContent||'',frag=document.createDocumentFragment()
     let last=0
-    for(const match of value.toLocaleLowerCase('tr').matchAll(pattern)){
+    for(const match of fold(value).matchAll(pattern)){
       const mark=document.createElement('mark')
       mark.textContent=value.slice(match.index,match.index+match[0].length)
       hits.push(mark)
@@ -142,6 +233,24 @@ function highlight(){
   el('docMatches').textContent='0'
   advance()
 }
+const finder=createSearch({
+  source:()=>source,limit:reading,term:()=>query.value,
+  visit:async n=>{
+    const from=origin()
+    menu()
+    await visit(n,from)
+    highlight()
+  }
+})
+const notes=createNotes({
+  data:()=>pins,page:()=>index,count:()=>source?.count??0,
+  track:()=>{const s=host.status();return {title:s.name,artist:s.artist}},
+  scene:n=>{
+    const b=host.book()
+    return link.checked&&kind==='pdf'&&n+1>=b.first&&n+1<=b.last?host.scene(n+1):undefined
+  },
+  save:remember,visit:n=>void visit(n),show:menu
+})
 async function fingerprint(file:File){
   const sample=new Blob([String(file.size),file.slice(0,65536),file.slice(-65536)])
   const hash=await crypto.subtle.digest('SHA-256',await sample.arrayBuffer())
@@ -156,11 +265,16 @@ export async function openDocument(file:File,player:ReaderHost){
   el('docName').textContent=file.name
   el('docKind').textContent=kind.slice(0,14).toUpperCase()
   link.checked=flow.checked=false
+  for(const name of looks){
+    const saved=localStorage.getItem('reader-'+name)
+    look[name].value=Array.from(look[name].options).some(o=>o.value===saved)?saved!:look[name].dataset.default!
+    dialog.dataset[name]=look[name].value
+  }
   const book=host.book()
   el('docLinkTitle').textContent=book.timed?'Eşleme için otomatik sayfayı kapat':book.title+' ile sayfayı eşle'
   link.disabled=book.timed
   el('docLinkLabel').hidden=el('pdfTextLabel').hidden=kind!=='pdf'
-  zoom=100;index=0;scroll=0;bookmarks=[]
+  zoom=100;index=0;scroll=0
   page.textContent='Açılıyor…'
   number.value='';el('docCount').textContent=''
   for(const id of ['docPrev','docNext','docMark','docMarked','docFind','docPrefs','docNumber'])btn(id).disabled=true
@@ -173,15 +287,13 @@ export async function openDocument(file:File,player:ReaderHost){
     if(ticket!==revision){opened.dispose();return}
     source=opened;key=id
     if(!opened.count)throw Error('Belgede okunabilir sayfa yok.')
-    try{
-      const p=JSON.parse(localStorage.getItem(key)||'{}')
-      const valid=(n:number)=>Number.isInteger(n)&&n>=0&&n<opened.count
-      if(valid(p.index))index=p.index
-      if(p.scroll>0&&p.scroll<=1)scroll=p.scroll
-      if(Array.isArray(p.marks))bookmarks=p.marks.filter(valid)
-    }catch{/* Ignore incomplete progress. */}
+    const saved=parseProgress(localStorage.getItem(key))
+    if(saved.index<opened.count)index=saved.index
+    scroll=saved.scroll
+    pins={marks:saved.marks,notes:saved.notes}
     for(const id of ['docMark','docMarked','docFind','docPrefs','docNumber'])btn(id).disabled=false
     btn('docFind').disabled=image()
+    finder.ready()
     await show(index,scroll)
   }catch(e){
     if(ticket!==revision)return
@@ -191,32 +303,62 @@ export async function openDocument(file:File,player:ReaderHost){
 }
 area.onscroll=()=>{clearTimeout(scrollTimer);scrollTimer=window.setTimeout(capture,200)}
 dialog.onclose=()=>{revision++;dispose();notice()}
-dialog.oncancel=capture
+dialog.oncancel=e=>{
+  // Escape not yazarken yalnızca düzenleyiciyi kapatır.
+  if(notes.editing()){e.preventDefault();notes.close()}
+  else capture()
+}
 window.addEventListener('pagehide',capture)
 btn('docClose').onclick=()=>{capture();dialog.close()}
 btn('docNext').onclick=()=>void show(index+1)
 btn('docPrev').onclick=()=>void show(index-1)
-el('docJump').onsubmit=e=>{e.preventDefault();void show(number.valueAsNumber-1);number.blur()}
-number.onchange=()=>{if(number.valueAsNumber!==index+1)void show(number.valueAsNumber-1)}
-btn('docMark').onclick=()=>{
-  bookmarks=bookmarks.includes(index)?bookmarks.filter(n=>n!==index):[...bookmarks,index].sort((a,b)=>a-b)
-  markState();remember()
-}
-btn('docMarked').onclick=()=>menu(marks.hidden?marks:undefined)
+el('docJump').onsubmit=e=>{e.preventDefault();jumpTo(number.valueAsNumber-1);number.blur()}
+number.onchange=()=>{if(number.valueAsNumber!==index+1)jumpTo(number.valueAsNumber-1)}
+btn('docMark').onclick=()=>notes.toggle()
+btn('docBack').onclick=back
+btn('docHome').onclick=home
+btn('docHere').onclick=adopt
+btn('docHits').onclick=()=>menu(search)
+btn('docMarked').onclick=()=>{const open=marks.hidden;notes.draw();menu(open?marks:undefined)}
 btn('docPrefs').onclick=()=>menu(prefs.hidden?prefs:undefined)
 btn('docFind').onclick=()=>{
-  menu(search.hidden?search:undefined)
-  if(!search.hidden&&kind==='pdf'&&!flow.checked){flow.checked=true;void show(index,scroll)}
+  const open=search.hidden
+  if(open)finder.reopen()
+  menu(open?search:undefined)
+  if(!open)return
+  query.focus()
+  if(kind==='pdf'&&!flow.checked){capture();flow.checked=true;void show(index,scroll)}
 }
-query.oninput=highlight
-search.onsubmit=e=>{e.preventDefault();advance()}
+query.oninput=()=>{finder.clear();highlight()}
+el('docSearch').onsubmit=e=>{e.preventDefault();advance()}
+for(const name of looks)look[name].onchange=()=>{
+  capture()
+  dialog.dataset[name]=look[name].value
+  localStorage.setItem('reader-'+name,look[name].value)
+  void show(index,scroll)
+}
 tone.onchange=()=>{dialog.dataset.tone=tone.value;localStorage.setItem('reader-tone',tone.value)}
-flow.onchange=()=>void show(index,scroll)
+flow.onchange=()=>{capture();void show(index,scroll)}
 link.onchange=()=>{notice();applyLink()}
-btn('docForget').onclick=()=>{
-  if(key)localStorage.removeItem(key)
-  key='';bookmarks=[];markState();notice('Konum ve ayraçlar silindi. Bu oturumda kaydedilmeyecek.')
+function forget(everything:boolean,message:string){
+  if(everything)pins={marks:[],notes:{}}
+  forgotten=true
+  home() // Önizlemedeyken unutmak spoiler sınırını ileri taşımasın.
+  trail=[]
+  remember();notes.draw();drawTrail();finder.bound()
+  forgetAsk.hidden=true
+  notice(message)
 }
+btn('docForget').onclick=()=>{
+  if(!pins.marks.length){forget(true,'Konum silindi. Bu açılışta konum kaydedilmeyecek.');return}
+  const noted=Object.keys(pins.notes).length
+  el('docForgetCount').textContent=pins.marks.length+' ayraç'+(noted?', '+noted+' notlu':'')+' var. Neyi unutayım?'
+  forgetAsk.hidden=false
+  forgetAsk.scrollIntoView({block:'nearest'})
+}
+btn('docForgetPlace').onclick=()=>forget(false,'Konum silindi. Ayraçlar ve notlar duruyor.')
+btn('docForgetAll').onclick=()=>forget(true,'Konum, ayraçlar ve notlar silindi. Bu açılışta konum kaydedilmeyecek.')
+btn('docForgetCancel').onclick=()=>{forgetAsk.hidden=true}
 btn('docMusic').onclick=()=>{host.music();music();setTimeout(()=>notice(host.status().error),400)}
 function resize(value:number){
   capture();zoom=Math.max(60,Math.min(240,value));void show(index,scroll)
@@ -232,7 +374,7 @@ window.addEventListener('resize',()=>{
   if(dialog.open&&graphic())resizeTimer=window.setTimeout(()=>void show(index,scroll),180)
 })
 dialog.addEventListener('keydown',e=>{
-  if(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)return
+  if(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||e.target instanceof HTMLTextAreaElement)return
   if(!e.altKey&&!e.metaKey&&!e.ctrlKey&&area.scrollWidth<=area.clientWidth&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
     e.preventDefault();void show(index+(e.key==='ArrowLeft'?-1:1))
   }

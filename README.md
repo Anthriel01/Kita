@@ -15,8 +15,11 @@ Kıta, Witcher kitaplarını okurken bulunduğun sahnenin atmosferine göre müz
 Üstteki klasör düğmesiyle dosya aç. PC’de **Ctrl+O** veya sürükleyip bırakma, Android’de dosya yöneticisinden **Birlikte aç → Kıta** da kullanılabilir. Telefonunda Kıta listelenmezse dosyayı uygulamanın içinden seç.
 
 - PDF, EPUB, Markdown, TXT, HTML, DOCX, ODT, XLSX, PPTX, CBZ, görseller, tablolar ve kaynak kodu.
-- **Aa** menüsünden boyutu ve zemini değiştir. PDF’yi metin olarak da okuyabilirsin. Büyüteç açık sayfadaki sözcükleri bulur.
-- Aynı dosyayı yeniden seçince konum ve ayraçlar bu cihazda geri gelir. Dosya adı ve içeriği sunucuya gönderilmez.
+- **Aa** menüsünden boyutu, zemini, yazı ailesini, satır aralığını ve metin genişliğini değiştir. PDF’yi metin olarak da okuyabilirsin.
+- Büyüteç açık sayfada veya **Belgede ara** ile kaldığın yere kadar Türkçe arar. Sonraki sayfalar, sen **Tüm belge**yi seçmedikçe taranmaz.
+- Sonuçtan veya ayraçtan göz atarken okuma konumun ve müzik değişmez. **Kaldığım yere dön** veya **Buradan devam et**.
+- Ayraçlara kısa not, karakter etiketi ve o anki parçayı ekleyebilirsin. Eşlenmiş PDF’de sahne bilgisi de saklanır.
+- Aynı dosyayı yeniden seçince konum, ayraçlar ve notlar bu cihazda geri gelir. Dosya adı, içeriği ve notların sunucuya gönderilmez.
 - Nota düğmesi ana ekrandaki müziği kontrol eder. Otomatik sayfa kapalıysa PDF için **Aa → seçili kitapla sayfayı eşle** seçeneği görünür. Yalnızca aynı baskı ve sayfa düzeninde etkinleştir.
 
 [Desteklenen biçimler, sınırlar ve gizlilik](docs/READER.md)

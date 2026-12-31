@@ -22,6 +22,7 @@ body:has(#viewer[open]){overflow:hidden}
 #docNumber{width:66px;text-align:center;appearance:textfield}
 #docNumber::-webkit-inner-spin-button,#docNumber::-webkit-outer-spin-button{appearance:none}
 #docOptions,#docMarks{max-height:42dvh;overflow:auto}
+#docEditor{max-height:62dvh;overflow:auto}
 #docOptions label{display:flex;align-items:center;gap:10px;min-height:42px}
 #docOptions input{width:18px;height:18px}
 #docTone{width:auto;margin-left:auto}
@@ -49,4 +50,40 @@ body:has(#viewer[open]){overflow:hidden}
 #docPage .archive-note{color:var(--muted);font-style:italic}
 #docPage article:is([data-format=docx],[data-format=odt],[data-format=pptx]) :is(p,li,h1,h2,h3){white-space:pre-wrap}
 #docPage [data-level]{margin-inline-start:1.3em}
-@media(max-width:420px){.folio-top,.folio-bottom{gap:1px;padding:5px 8px}#docNumber{width:53px}#docCount{font-size:12px}#viewer button{min-width:36px}.folio-name strong{font-size:14px}}
+#docType,#docForgetAsk,#docScan,#docTrail,#docEditor div{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#docType select{flex:1;min-width:128px;width:auto}
+#docForgetAsk{font-size:14px}
+#docForgetAsk p{flex-basis:100%}
+#viewer :is(#docForgetAsk button,#docScan button,#docTrail button,#docEditor button,.mark-row button,.mark-new){padding:0 12px;border:1px solid var(--line);background:var(--bg);font-size:14px}
+#docFinder{display:flex;flex-direction:column;flex:0 1 auto;min-height:0;background:var(--panel)}
+#docScan,#docTrail{flex:none;padding:8px max(12px,calc((100% - 1020px)/2));border-bottom:1px solid var(--line);background:var(--panel)}
+#docScope{flex:1 1 210px;min-width:0}
+#docScanStatus,#docPreview{font-size:13px;color:var(--muted)}
+#docScanStatus{flex-basis:100%}
+#docResults{list-style:none;margin:0;padding:0 max(12px,calc((100% - 1020px)/2));overflow:auto;min-height:0;max-height:34dvh}
+#docResults:not(:empty){border-bottom:1px solid var(--line)}
+#viewer #docResults button,#viewer .mark-row .mark-go{display:block;width:100%;text-align:left;justify-items:normal;padding:8px 10px;font-size:14px;overflow-wrap:anywhere}
+#docResults small,.mark-go small{display:block;color:var(--muted);font-size:13px}
+#docResults mark{background:#f4cc78;color:#2e2412}
+#docTrail{border-top:1px solid var(--line);border-bottom:0}
+#docPreview{flex:1;min-width:130px}
+#docPreview:empty{min-width:0}
+#viewer:has(#docEditor:not([hidden])) #docTrail{display:none}
+#docMarks>.mark-new,.mark-row{flex-basis:100%}
+.mark-row{display:flex;gap:6px;align-items:stretch;min-width:0}
+.mark-row .mark-go{flex:1;min-width:0}
+#docEditor{display:flex;flex-direction:column;gap:8px;flex:0 1 auto;min-height:0;padding:10px max(12px,calc((100% - 1020px)/2));border-top:1px solid var(--line);background:var(--panel)}
+#docEditor>*{flex:none}
+#viewer #docEditor textarea{font:inherit;font-size:16px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:8px;resize:vertical}
+#docEditor label{display:flex;align-items:center;gap:10px;font-size:14px;overflow-wrap:anywhere}
+#docEditor label input{width:18px;height:18px;flex:none}
+#docEditor small{font-size:13px;color:var(--muted)}
+#docEditDelete{margin-right:auto}
+#viewer[data-font=sans] #docPage{font-family:"Segoe UI",system-ui,sans-serif}
+#viewer[data-font=mono] #docPage{font-family:ui-monospace,Consolas,"Courier New",monospace}
+#viewer[data-leading=tight] #docPage{line-height:1.5}
+#viewer[data-leading=loose] #docPage{line-height:2.15}
+#viewer[data-width=narrow] #docPage{max-width:56ch;padding-inline:clamp(20px,8vw,64px)}
+#viewer[data-width=wide] #docPage{max-width:112ch;padding-inline:clamp(0px,1vw,12px)}
+#viewer #docPage.graphic{max-width:none;padding:0}
+@media(max-width:420px){#docPreview:not(:empty){flex-basis:100%}.folio-top,.folio-bottom{gap:1px;padding:5px 8px}#docNumber{width:53px}#docCount{font-size:12px}#viewer button{min-width:36px}.folio-name strong{font-size:14px}}

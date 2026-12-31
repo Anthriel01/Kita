@@ -99,6 +99,7 @@ function drawPlayer(label:string){
   toggle.disabled=busy
   lucide.createIcons()
 }
+const chapterName=(name:string)=>name.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()).replace(/ · [ivx]+$/i,m=>m.toUpperCase()).replace(/ Of /g,' of ')
 function draw(){
   const b=book(),s=scene(),t=track()
   document.documentElement.dataset.theme=localStorage.getItem('theme-'+b.id)||localStorage.getItem('theme')||'witcher'
@@ -116,7 +117,7 @@ function draw(){
   drawPace()
   set('title',b.title)
   set('volume','WITCHER  /  '+String(b.id).padStart(2,'0'))
-  set('chapter',s.chapter.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()).replace(/ · [ivx]+$/i,m=>m.toUpperCase()).replace(/ Of /g,' of '))
+  set('chapter',chapterName(s.chapter))
   if($('shelf').dataset.book!==String(b.id)){
     $('shelf').replaceChildren(picture(b.id))
     $('shelf').dataset.book=String(b.id)
@@ -448,7 +449,11 @@ initDocuments({
   book:()=>({title:book().title,first:book().start,last:book().end,timed:seconds>0}),
   follow:n=>{if(!seconds&&place.page!==n)go(n,place.book,false,true)},
   music:()=>button('toggle').click(),
-  status:()=>({playing,manual:manual(),name:track().title,provider:names[provider],error:$('error').textContent||''})
+  status:()=>({playing,manual:manual(),name:track().title,artist:track().artist,provider:names[provider],error:$('error').textContent||''}),
+  scene:n=>{
+    const s=locate(lib.scenes,{book:place.book,page:n})
+    return s&&{book:book().title,chapter:chapterName(s.chapter),mood:lib.music[s.mood].name}
+  }
 })
 draw()
 drawPlayer(manual()?'Uygulamada aç':names[provider])

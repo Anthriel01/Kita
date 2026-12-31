@@ -4,7 +4,31 @@
 
 ## Gezinme
 
-Alt çubuktaki okları, sayfa numarasını veya klavyedeki sağ ve sol okları kullan. Ayraç simgesi o sayfayı işaretler veya işaretini kaldırır. Yanındaki kitap simgesi tüm ayraçları açar. **Aa** ile boyutu ve zemini seç. Yüzdeye dokunarak boyutu sıfırla. **Ctrl+F** veya büyüteç geçerli sayfada arar. PDF’de arama metin görünümüne geçer.
+Alt çubuktaki okları, sayfa numarasını veya klavyedeki sağ ve sol okları kullan. **Aa** ile boyutu ve zemini seç. Yüzdeye dokunarak boyutu sıfırla. Metin görünümünde aynı menüden yazı ailesi, satır aralığı ve metin genişliği de seçilir. Bu üç ayar tüm belgeler için hatırlanır.
+
+## Arama
+
+**Ctrl+F** veya büyüteç açar. Kutuya yazdıkça açık sayfadaki eşleşmeler vurgulanır ve ilkine kaydırılır. Enter sıradakine geçer. PDF’de arama metin görünümüne geçer. Büyük ve küçük harf Türkçe kurallarıyla eşleşir (İ/i, I/ı).
+
+Birden fazla sayfalı metin belgelerinde ve PDF’de **Belgede ara** düğmesi de çıkar.
+
+- Varsayılan kapsam **Okuduğum yere kadar**. 1. sayfadan kaldığın sayfaya kadar olan metin okunur. Sonraki sayfalar taranmaz.
+- Sınır sayfa düzeyindedir. Kaldığın sayfanın tamamı, henüz gözünle ulaşmadığın satırları da içererek taranır. EPUB’da bir sayfa bütün bir bölümdür. TXT ve kaynak kodunda yaklaşık 60.000 karakterlik bir parçadır. Markdown ve HTML tek sayfadır: orada açık sayfa araması dosyanın tamamını kapsar, spoiler sınırı yoktur.
+- **Tüm belge** yalnızca sen seçip aradığında taranır. Arama panelini yeniden açınca kapsam korumaya döner.
+- Her eşleşen sayfa tek sonuçtur. En fazla 100 sonuç sayfası gösterilir. Uzun tarama **Durdur** ile kesilir.
+- Taranmış (görüntü) PDF sayfalarında metin bulunmaz. CBZ ve görsellerde belge araması yoktur. Satır sonunda tireyle bölünen sözcükler eşleşmeyebilir.
+
+## Sayfa geçmişi ve göz atma
+
+Sayfa numarasıyla atlayınca alttaki **← Sayfa** düğmesi önceki yerine, aynı kaydırmayla döner.
+
+Arama sonucu veya ayraçtan gitmek **göz atmadır**. Kayıtlı okuma konumun, ana ekrandaki kitap sayfası ve müzik değişmez. Arada başka sayfaları çevirebilirsin. **Kaldığım yere dön** seni ayrıldığın noktaya götürür. **Buradan devam et** açık sayfayı yeni konumun yapar. Göz atarken belgeyi kapatırsan sonraki açılış gerçek konumundan başlar. Ok tuşlarıyla veya sayfa numarasıyla normal ilerlemek okuma konumunu (ve aramanın sınırını) taşır. Geçmiş yalnızca belge açıkken tutulur.
+
+## Ayraçlar ve notlar
+
+Ayraç simgesi sayfayı işaretler veya işaretini kaldırır. Yanındaki kitap simgesi listeyi açar. **Bu sayfaya not ekle** ile ayraca 500 karaktere kadar not, 40 karaktere kadar karakter etiketi ve istersen o anda seçili parçanın adını ekle. Notlu ayraçta simge ayracı kaldırmaz, notu açar. Silmek ikinci bir onay ister.
+
+PDF eşlemesi açıkken eklenen ya da ilk kez düzenlenen nota kitap, bölüm ve atmosfer bilgisi de yazılır. Eşleme kapalıyken bağlam eklenmez.
 
 ## Biçimler
 
@@ -30,4 +54,8 @@ Dosya açmak ana ekrandaki kitabı değiştirmez. Nota düğmesi seçili müzik 
 
 Dosya yerel olarak işlenir. Android, seçilen belgeyi uygulamanın özel önbelleğine geçici olarak kopyalar ve okuma tamamlandığında kopyayı kaldırır. Beklenmedik kapanıştan kalan kopyalar sonraki başlangıçta temizlenir. Bulut sağlayıcısından seçilen dosyayı sağlayıcı indirebilir.
 
-Konum ve ayraçlar dosyanın boyutu ile başından ve sonundan alınan örneklerin özetiyle bu tarayıcıda veya cihazda tutulur. **Aa → Kayıtlı konumu unut** açık dosyanın kaydını siler. Aynı boyutta ve aynı başlangıç ve bitişe sahip dosyalar aynı konumu paylaşabilir. Dosya içeriği, dosya adı ve okuma konumu harici müzik uygulamalarına iletilmez.
+Konum, ayraçlar ve notlar dosyanın boyutu ile başından ve sonundan alınan örneklerin özetiyle bu tarayıcıda veya cihazda tutulur. Aynı boyutta ve aynı başlangıç ve bitişe sahip dosyalar aynı kaydı paylaşabilir. Uygulama verisini veya site verisini silmek notları da siler. Dışa aktarma ve yedek henüz yok. Android yedeklemesi uygulama için kapalıdır.
+
+**Aa → Kayıtlı konumu unut** açık dosyanın konumunu siler. Ayraç varsa önce sorar: yalnızca konumu unutabilir ya da ayraç ve notları da silebilirsin. Unutulan konum o açılışta yeniden kaydedilmez.
+
+Dosya içeriği, dosya adı, arama sözcükleri, notlar ve etiketler sunucuya, sohbet bağlantısına veya müzik uygulamalarına iletilmez. Belge araması cihazda çalışır ve bağlantı açmaz. PDF eşlemesini açarsan seçili kitabın numarası ve eşleşen sayfa, müziği yönetmek için PC’de Kıta’nın yerel sunucusuna, Android’de uygulamanın yerel oynatıcısına aktarılır.

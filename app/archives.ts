@@ -640,6 +640,19 @@ function cbz(zip:Zip):Source {
 
 // ---------------------------------------------------------------- Genel
 
+const BLOCKS = /^(p|h[1-6]|li|tr|td|th|div|br|hr|pre|blockquote|caption|figcaption|dt|dd|table|ul|ol)$/
+/** Blok sınırlarına boşluk koyar; ayrı paragraflar aramada tek sözcüğe birleşmez. */
+function plain(root:Node) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT)
+  let out = ''
+  while (walker.nextNode()) {
+    const node = walker.currentNode
+    if (node.nodeType === 3) out += node.nodeValue
+    else if (BLOCKS.test((node as Element).localName)) out += '\n'
+  }
+  return out
+}
+
 async function detect(zip:Zip, file:File):Promise<Source> {
   if (zip.has('META-INF/container.xml')) return epub(zip)
   if (zip.has('word/document.xml')) return docx(zip)
@@ -653,7 +666,7 @@ async function detect(zip:Zip, file:File):Promise<Source> {
   return fail('Desteklenmeyen dosya biçimi.')
 }
 
-export async function openArchive(file:File):Promise<{count:number,render(index:number):Promise<HTMLElement>,dispose():void}> {
+export async function openArchive(file:File):Promise<{count:number,render(index:number):Promise<HTMLElement>,text?(index:number):Promise<string>,dispose():void}> {
   let zip:Zip, source:Source
   try {
     if (file.size > MAX_FILE) fail('Dosya 80 MiB sınırını aşıyor.')
@@ -667,8 +680,19 @@ export async function openArchive(file:File):Promise<{count:number,render(index:
   const release = (urls:Set<string>) => { for (const url of urls) URL.revokeObjectURL(url); urls.clear() }
   const alive = () => { if (disposed) fail('Belge kapatıldı.') }
 
+  // Arama metni görsel okumaz ve Blob adresi açmaz; ekrandaki sayfanın görselleri korunur.
+  const text = async (index:number) => {
+    try {
+      alive()
+      const article = document.createElement('article')
+      await source.fill(index, {nodes:0, images:[]}, article)
+      return plain(article)
+    } catch (error) { throw turkish(error) }
+  }
+
   return {
     count:source.count,
+    text:source.format === 'cbz' ? undefined : text,
     async render(index) {
       const urls = new Set<string>()
       try {
