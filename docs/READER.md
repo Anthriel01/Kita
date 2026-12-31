@@ -6,14 +6,22 @@
 
 Alt çubuktaki okları, sayfa numarasını veya klavyedeki sağ ve sol okları kullan. Tek sayfalı belgede sayfa denetimleri gizlenir.
 
+## Odaklı okuma
+
+Metne bir kez dokunmak (veya tıklamak) üst ve alt çubukları gizler; metin alanı genişler. Aynı hareket geri getirir. Metin ekranda yerinde kalır; konum, yakınlaştırma, göz atma, notlar ve müzik değişmez.
+
+- Metin seçmek, kaydırmak, sürüklemek ve basılı tutmak geçiş yapmaz. Açık bir paneli kapatan dokunuş da yapmaz. Arama veya not açıkken dokunuş çubukları gizlemez.
+- Escape (Android’de geri) önce açık paneli, sonra odaklı okumayı, en son belgeyi kapatır. Klavyede metin alanı seçiliyken Enter açıp kapatır; Sekme çubukları geri getirir. Panel açan kısayollar da geri getirir.
+- Bu, uygulama içi tam ekrandır. Telefonun durum ve gezinme çubukları, masaüstünde tarayıcı penceresi ve sekmeleri yerinde kalır.
+
 Okuyucuda dosyaya ait işler ile görünüm ayrıdır:
 
-- **Dosya adı** belge menüsünü açar: **Başka dosya aç** ve **Kayıtlı konumu unut**. PDF için ayrıca **Metin görünümü** ve **… ile sayfayı eşle** bulunur.
+- **Dosya adı** belge menüsünü açar: **Başka dosya aç**, **İçindekiler** ve **Kayıtlı konumu unut**. PDF için ayrıca **Metin görünümü** ve **… ile sayfayı eşle** bulunur.
 - **Aa** yalnızca görünümdür: boyut ve zemin; yüzdeye dokunmak boyutu sıfırlar. Metin görünümünde yazı ailesi, satır aralığı ve metin genişliği de seçilir. Bu üç ayar tüm belgeler için hatırlanır.
 
 Aynı anda tek panel açıktır.
 
-- Metne dokunmak yalnızca belge menüsünü, **Aa**’yı ve ayraç listesini kapatır. Arama paneli ve not düzenleyicisi dokunuşla kapanmaz; yazdığın yanlışlıkla kaybolmasın diye açık kalır.
+- Metne dokunmak yalnızca belge menüsünü, **Aa**’yı, İçindekiler’i ve ayraç listesini kapatır. Arama paneli ve not düzenleyicisi dokunuşla kapanmaz; yazdığın yanlışlıkla kaybolmasın diye açık kalır.
 - Escape (Android’de geri) açık paneli kapatır; arama ve not düzenleyicisi de buna dahildir. Bir sonraki basış belgeyi kapatır.
 - Not düzenleyicisini bu yolla kapatmak **Vazgeç** gibidir: kaydedilmemiş metin silinir.
 - Android’de klavye açıksa ilk geri yalnızca klavyeyi kapatır.
@@ -35,6 +43,32 @@ Birden fazla sayfalı metin belgelerinde ve PDF’de **Belgede ara** düğmesi d
 Sayfa numarasıyla atlayınca alttaki **← Sayfa** düğmesi önceki yerine, aynı kaydırmayla döner.
 
 Arama sonucu veya ayraçtan gitmek **göz atmadır**. Kayıtlı okuma konumun, ana ekrandaki kitap sayfası ve müzik değişmez. Arada başka sayfaları çevirebilirsin. **Kaldığım yere dön** seni ayrıldığın noktaya götürür. **Buradan devam et** açık sayfayı yeni konumun yapar. Göz atarken belgeyi kapatırsan sonraki açılış gerçek konumundan başlar. Ok tuşlarıyla veya sayfa numarasıyla normal ilerlemek okuma konumunu (ve aramanın sınırını) taşır. Geçmiş yalnızca belge açıkken tutulur.
+
+## İçindekiler
+
+Belge menüsünden açılır. Başlıklar belgenin kendi yapısından okunur; tahminle bölüm üretilmez.
+
+| Dosya | Başlık kaynağı |
+| --- | --- |
+| PDF | Dosyanın yer imleri |
+| EPUB | Gezinme (nav) veya NCX dosyası |
+| DOCX, ODT | Başlık stilleri |
+| Markdown, HTML | `h1`–`h6` başlıkları |
+
+Diğer türlerde seçenek görünmez. Yer imi veya başlık yoksa bunu söyler.
+
+- Varsayılan liste okuma konumunda biter: önceki sayfaların başlıkları ve açık sayfada ekranda görülmüş olanlar. Görüldüğü doğrulanamayan başlık gösterilmez. **Tüm başlıkları göster · spoiler olabilir** hepsini açar; panel yeniden açılınca koruma geri gelir.
+- Başlığa gitmek göz atmadır: konum, arama sınırı ve müzik değişmez. **Kaldığım yere dön** veya **Buradan devam et** kullan. Aynı sayfadaki başlıklar da böyledir.
+- Bölümdeki yerin ve sonraki başlığa kalan sayfa yalnızca başlık verisinden kesin çıkıyorsa yazılır. Buradaki “sayfa” okuyucunun sayfasıdır: EPUB’da bir bölüm dosyası olabilir. Tek sayfalık belgede sayı gösterilmez.
+- Bir belgeden en fazla 1.000 başlık ve 8 derinlik alınır.
+
+## Kitaplık
+
+Ana ekranda **Kitaplık**. Yalnızca Kıta’da başarıyla açılan belgeler görünür: **Son okunanlar**, **Favoriler** ve **Listeler**. Klasör taraması ve içe/dışa aktarma yoktur.
+
+- Son açılan dosya uygulama açık kaldığı sürece bellekten açılır. Diğerleri için dosyayı yeniden seçersin veya belge seçeneklerinden **Bu cihazda çevrimdışı sakla** ile bir kopya tutarsın. Kopya yalnızca sen isteyince saklanır ve silinebilir.
+- Kaldığın yer ve notlar dosyanın içeriğinden tanınır; aynı dosyayı yeniden seçmek yeterlidir.
+- **Raftan kaldır** ve **Geçmişi temizle** okuma konumlarını, ayraçları ve notları silmez. Onlar belge menüsündeki **Kayıtlı konumu unut** ile silinir.
 
 ## Ayraçlar ve notlar
 
@@ -67,6 +101,8 @@ Dosya açmak ana ekrandaki kitabı değiştirmez. Nota düğmesi seçili müzik 
 Dosya yerel olarak işlenir. Android, seçilen belgeyi uygulamanın özel önbelleğine geçici olarak kopyalar ve okuma tamamlandığında kopyayı kaldırır. Beklenmedik kapanıştan kalan kopyalar sonraki başlangıçta temizlenir. Bulut sağlayıcısından seçilen dosyayı sağlayıcı indirebilir.
 
 Konum, ayraçlar ve notlar dosyanın boyutu ile başından ve sonundan alınan örneklerin özetiyle bu tarayıcıda veya cihazda tutulur. Aynı boyutta ve aynı başlangıç ve bitişe sahip dosyalar aynı kaydı paylaşabilir. Uygulama verisini veya site verisini silmek notları da siler. Dışa aktarma ve yedek henüz yok. Android yedeklemesi uygulama için kapalıdır.
+
+Kitaplık için açılan belgenin adı, boyutu, türü, sayfa sayısı ve son açılış zamanı ile senin favori ve liste seçimlerin de aynı yerde tutulur. Çevrimdışı kopyayı o oturumda en son açtığın belge için oluşturabilirsin. Kopya cihazda kalır ve uygulama tarafından ayrıca şifrelenmez. Depolama alanı daraldığında tarayıcı kopyayı silebilir. Özgün dosyayı sakla.
 
 Belge menüsündeki **Kayıtlı konumu unut** açık dosyanın konumunu siler. Ayraç varsa önce sorar: yalnızca konumu unutabilir ya da ayraç ve notları da silebilirsin. Unutulan konum o açılışta yeniden kaydedilmez.
 

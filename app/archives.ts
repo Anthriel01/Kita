@@ -1,5 +1,7 @@
 // EPUB, DOCX, ODT, PPTX, XLSX ve CBZ okuyucu. DOM yalnızca createElement/createTextNode ile kurulur.
 import {Inflate} from 'fflate'
+import type {OutlineEntry} from './formats.ts'
+import {cleanTitle,lazyOutline,navOutline,ncxOutline,OUTLINE_LIMIT,type Link} from './reader-outline.ts'
 
 const MiB = 1024 * 1024
 const MAX_FILE = 80 * MiB, MAX_TOTAL = 512 * MiB, MAX_XML = 16 * MiB, MAX_IMAGE = 32 * MiB
@@ -167,8 +169,9 @@ async function relations(zip:Zip, part:string) {
 
 // ---------------------------------------------------------------- DOM
 
-type Page = {nodes:number, images:{img:HTMLImageElement, path:string}[]}
-type Source = {format:string, count:number, fill(index:number, page:Page, article:HTMLElement):Promise<void>|void}
+type Page = {nodes:number, images:{img:HTMLImageElement, path:string}[], marks?:Map<string,string>}
+type Source = {format:string, count:number, fill(index:number, page:Page, article:HTMLElement):Promise<void>|void,
+  outline?():Promise<OutlineEntry[]>}
 
 function make<K extends keyof HTMLElementTagNameMap>(page:Page, tag:K, parent?:Node, text?:string):HTMLElementTagNameMap[K] {
   if (++page.nodes > MAX_NODES) fail('Bu sayfa gösterilemeyecek kadar büyük.')
@@ -231,19 +234,31 @@ function xhtml(page:Page, node:Node, parent:Node, path:string, depth:number) {
   if (node.nodeType !== 1) return
   const el = node as Element, name = el.localName.toLowerCase()
   if (DROP.has(name)) return
+  // İçindekiler bu kimliği hedefliyorsa çıktıda bir kaydırma noktası bırakılır.
+  const id = page.marks && attr(el, 'id'), anchor = id ? page.marks!.get(id) : undefined
+  if (anchor) page.marks!.delete(id!)
+  const tag = KEEP.has(name) && depth <= MAX_DEPTH ? name : AS_DIV.has(name) && depth <= MAX_DEPTH ? 'div' : undefined
+  if (anchor && !tag) mark(page, parent, anchor)
   if (name === 'img') return picture(page, parent, resolve(path, attr(el, 'src')), attr(el, 'alt'))
   if (name === 'image') return picture(page, parent, resolve(path, attr(el, 'href')))
   if (depth > MAX_DEPTH) return write(parent, el.textContent ?? '')
-  const tag = KEEP.has(name) ? name : AS_DIV.has(name) ? 'div' : undefined
   let target = parent
   if (tag) {
     const out = make(page, tag as keyof HTMLElementTagNameMap, parent)
     if (tag === 'td' || tag === 'th') span(out as HTMLTableCellElement, attr(el, 'colspan'), attr(el, 'rowspan'))
     const start = Number(attr(el, 'start'))
     if (tag === 'ol' && Number.isInteger(start) && start > 0) (out as HTMLOListElement).start = start
+    if (anchor) out.dataset.kitaHeading = anchor
     target = out
   }
   for (const child of el.childNodes) xhtml(page, child, target, path, depth + 1)
+}
+
+/** Çıktıya alınmayan hedef öğe için boş işaret; tablo ve liste içinde kapsayıcı işaretlenir. */
+function mark(page:Page, parent:Node, anchor:string) {
+  const host = parent as HTMLElement
+  if (/^(table|thead|tbody|tfoot|tr|ul|ol|dl)$/.test(host.localName)) host.dataset.kitaHeading ??= anchor
+  else make(page, 'span', parent).dataset.kitaHeading = anchor
 }
 
 async function epub(zip:Zip):Promise<Source> {
@@ -257,11 +272,60 @@ async function epub(zip:Zip):Promise<Source> {
     const locked = new Set(all(await xml(zip, 'META-INF/encryption.xml'), 'CipherReference').map(r => resolve('', attr(r, 'URI'))))
     if (spine.some(p => locked.has(p))) fail('Bu EPUB DRM korumalı; açılamıyor.')
   }
-  return {format:'epub', count:spine.length, async fill(index, page, article) {
+
+  // İçindekiler yalnızca nav/NCX dosyasından okunur; bölümler bunun için taranmaz.
+  const order = new Map<string,number>()
+  spine.forEach((path, i) => { if (!order.has(path)) order.set(path, i) })
+  const wanted = new Map<number,Map<string,string>>()
+  let anchors = 0
+  const link = (base:string):Link => href => {
+    if (!href) return
+    const path = href.startsWith('#') ? base : resolve(base, href)
+    const index = path === undefined ? undefined : order.get(path)
+    if (index === undefined) return
+    const cut = href.indexOf('#')
+    let id = cut < 0 ? '' : href.slice(cut + 1)
+    try { id = decodeURIComponent(id) } catch { /* ham kimliği kullan */ }
+    if (!id) return {index}
+    const marks = wanted.get(index) ?? new Map<string,string>()
+    wanted.set(index, marks)
+    let anchor = marks.get(id)
+    if (!anchor) marks.set(id, anchor = 'kh-' + anchors++)
+    return {index, anchor}
+  }
+  const readContents = async () => {
+    const items = kids(kid(opf, 'manifest'), 'item')
+    const from = async (item:Element|undefined, parse:typeof navOutline) => {
+      const path = item && resolve(opfPath, attr(item, 'href'))
+      if (!path || !zip.has(path)) return []
+      try { return parse(await xml(zip, path), link(path)) } catch { return [] }
+    }
+    const nav = await from(items.find(item => attr(item, 'properties')?.split(/\s+/).includes('nav')), navOutline)
+    if (nav.length) return nav
+    const toc = attr(kid(opf, 'spine'), 'toc')
+    return from(items.find(item => toc && attr(item, 'id') === toc)
+      ?? items.find(item => attr(item, 'media-type') === 'application/x-dtbncx+xml'), ncxOutline)
+  }
+  let contents:Promise<OutlineEntry[]>|undefined
+  const outline = () => contents ??= readContents()
+
+  return {format:'epub', count:spine.length, outline, async fill(index, page, article) {
+    await outline()
+    const marks = wanted.get(index)
+    if (marks) page.marks = new Map(marks)
     const doc = await xml(zip, spine[index])
     const start = kid(doc, 'body') ?? doc
     if (start.localName === 'body') for (const child of start.childNodes) xhtml(page, child, article, spine[index], 0)
     else xhtml(page, start, article, spine[index], 0)
+    const own = start.localName === 'body' && attr(start, 'id'), top = own ? page.marks?.get(own) : undefined
+    if (top) article.dataset.kitaHeading = top
+    // Başlığın hemen önündeki boş işaret başlığa taşınır; ilk öğenin boşluğu değişmez.
+    for (const empty of article.querySelectorAll<HTMLElement>('span[data-kita-heading]:empty')) {
+      const next = empty.nextElementSibling as HTMLElement|null
+      if (!next || next !== empty.nextSibling || next.dataset.kitaHeading) continue
+      next.dataset.kitaHeading = empty.dataset.kitaHeading!
+      empty.remove()
+    }
   }}
 }
 
@@ -282,6 +346,24 @@ function paginate(blocks:Block[]) {
     chars += block.chars
   }
   return pages
+}
+
+/** Başlık düğümünün ekrandaki metni; silinen metin, alan kodu ve dipnot gövdesi girmez. */
+function headingTitle(draw:(page:Page, parent:HTMLElement) => void) {
+  const holder = document.createElement('div')
+  try { draw({nodes:0, images:[]}, holder) } catch { return '' }
+  for (const note of holder.querySelectorAll('small')) note.remove()
+  return cleanTitle(holder.textContent)
+}
+function headingOutline<T>(pages:T[][], found:(item:T) => {el:Element, level:number}[], anchors:Map<Element,string>,
+  draw:(el:Element, page:Page, parent:HTMLElement) => void) {
+  const list:OutlineEntry[] = []
+  for (const [index, items] of pages.entries()) for (const item of items) for (const {el, level} of found(item)) {
+    if (list.length >= OUTLINE_LIMIT) return list
+    const title = headingTitle((page, parent) => draw(el, page, parent))
+    if (title) list.push({title, index, level:level - 1, anchor:anchors.get(el)!})
+  }
+  return list
 }
 
 // ---------------------------------------------------------------- DOCX
@@ -382,7 +464,10 @@ async function docx(zip:Zip):Promise<Source> {
   }
 
   const pages = paginate(blocks)
-  return {format:'docx', count:pages.length, fill(index, page, article) {
+  const anchors = new Map(blocks.filter(b => b.heading > 0).map((b, i) => [b.el, 'kh-' + i]))
+  const outline = async () => headingOutline(pages, b => b.heading > 0 ? [{el:b.el, level:b.heading}] : [], anchors,
+    (el, page, parent) => paragraph(page, el, parent))
+  return {format:'docx', count:pages.length, outline, fill(index, page, article) {
     let list:HTMLElement|undefined, listKey = ''
     for (const block of pages[index]) {
       if (block.list) {
@@ -397,7 +482,12 @@ async function docx(zip:Zip):Promise<Source> {
       }
       list = undefined
       if (block.el.localName === 'tbl') table(page, block.el, article, 0)
-      else paragraph(page, block.el, make(page, block.heading ? `h${block.heading}` as 'h1' : 'p', article))
+      else {
+        const out = make(page, block.heading ? `h${block.heading}` as 'h1' : 'p', article)
+        const anchor = anchors.get(block.el)
+        if (anchor) out.dataset.kitaHeading = anchor
+        paragraph(page, block.el, out)
+      }
     }
   }}
 }
@@ -447,6 +537,8 @@ async function odt(zip:Zip):Promise<Source> {
     if (depth > 30) return write(parent, el.textContent ?? '')
     if (el.localName === 'p' || el.localName === 'h') {
       const out = make(page, level(el) ? `h${level(el)}` as 'h1' : 'p', parent)
+      const anchor = anchors.get(el)
+      if (anchor) out.dataset.kitaHeading = anchor
       for (const child of el.childNodes) inline(page, child, out, 0)
     } else if (el.localName === 'list') {
       const list = make(page, 'ul', parent)
@@ -470,7 +562,13 @@ async function odt(zip:Zip):Promise<Source> {
   }
 
   const pages = paginate(blocks)
-  return {format:'odt', count:pages.length, fill(index, page, article) {
+  // Numaralı bölüm başlıkları çoğu belgede liste içindedir; çizimdeki sırayla bulunur.
+  const headings = (el:Element, depth = 0):Element[] => el.localName === 'h' ? [el]
+    : el.localName === 'p' || depth > 30 ? [] : kids(el).flatMap(child => headings(child, depth + 1))
+  const anchors = new Map(blocks.flatMap(b => headings(b.el)).map((el, i) => [el, 'kh-' + i]))
+  const outline = async () => headingOutline(pages, b => headings(b.el).map(el => ({el, level:level(el)})), anchors,
+    (el, page, parent) => { for (const child of el.childNodes) inline(page, child, parent, 0) })
+  return {format:'odt', count:pages.length, outline, fill(index, page, article) {
     for (const item of pages[index]) block(page, item.el, article, 0)
   }}
 }
@@ -666,7 +764,7 @@ async function detect(zip:Zip, file:File):Promise<Source> {
   return fail('Desteklenmeyen dosya biçimi.')
 }
 
-export async function openArchive(file:File):Promise<{count:number,render(index:number):Promise<HTMLElement>,text?(index:number):Promise<string>,dispose():void}> {
+export async function openArchive(file:File):Promise<{count:number,render(index:number):Promise<HTMLElement>,text?(index:number):Promise<string>,outline?():Promise<OutlineEntry[]>,dispose():void}> {
   let zip:Zip, source:Source
   try {
     if (file.size > MAX_FILE) fail('Dosya 80 MiB sınırını aşıyor.')
@@ -690,9 +788,12 @@ export async function openArchive(file:File):Promise<{count:number,render(index:
     } catch (error) { throw turkish(error) }
   }
 
+  const contents = source.outline && lazyOutline(source.outline)
+
   return {
     count:source.count,
     text:source.format === 'cbz' ? undefined : text,
+    outline:contents?.read,
     async render(index) {
       const urls = new Set<string>()
       try {
@@ -746,6 +847,7 @@ export async function openArchive(file:File):Promise<{count:number,render(index:
     },
     dispose() {
       disposed = true
+      contents?.dispose()
       for (const urls of renders.splice(0)) release(urls)
     },
   }

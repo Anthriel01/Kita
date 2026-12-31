@@ -9,11 +9,11 @@
 <main>
 <div class="landscape" aria-hidden="true"></div>
 <header><span class="brand"><img class="wolf" data-art="wolf" alt=""><i data-lucide="book-open"></i>Kıta</span>
-<div class="tools"><button id="readerOpen" class="plain" title="Dosya aç (Ctrl+O)" aria-label="Dosya aç"><i data-lucide="folder-open"></i><span>Dosya aç</span></button><input type="file" id="documentFile" hidden><button class="plain" id="read" aria-label="Sayfayı seslendir" aria-pressed="false"><i data-lucide="audio-lines"></i><span id="voice-label">Seslendir</span></button>
-<button id="ask" hidden class="plain"><i data-lucide="messages-square"></i>Okuma sohbeti</button>
+<div class="tools"><button id="readerOpen" class="plain" title="Dosya aç (Ctrl+O)" aria-label="Dosya aç"><i data-lucide="folder-open"></i><span>Dosya aç</span></button><input type="file" id="documentFile" hidden><button id="readerShelf" class="plain" title="Kitaplık" aria-label="Kitaplık"><i data-lucide="library-big"></i><span>Kitaplık</span></button><button class="plain" id="read" aria-label="Sayfayı seslendir" aria-pressed="false"><i data-lucide="audio-lines"></i><span id="voice-label">Seslendir</span></button>
+<button id="ask" hidden class="plain" aria-label="Okuma sohbeti"><i data-lucide="messages-square"></i><span>Okuma sohbeti</span></button>
 <button id="options" aria-label="Ayarlar"><i data-lucide="settings-2"></i></button></div></header>
 <section class="reader">
-<button class="cover" id="shelf" aria-label="Kitaplığı aç"><img id="cover" alt=""></button>
+<button class="cover" id="shelf" aria-label="Kitap seç"><img id="cover" alt=""></button>
 <div class="details">
 <div class="eyebrow" id="volume"></div>
 <button id="books" aria-label="Kitap değiştir"><span id="title"></span><i data-lucide="chevron-down"></i></button>
@@ -98,6 +98,7 @@
 </div>
 <div id="docMenu" role="group" aria-label="Belge işlemleri" hidden>
 <button id="docOpen"><i data-lucide="folder-open"></i>Başka dosya aç</button>
+<button id="docContentsOpen" aria-controls="docContents" hidden><i data-lucide="table-of-contents"></i>İçindekiler</button>
 <label id="pdfTextLabel"><i data-lucide="align-left"></i>Metin görünümü<input type="checkbox" id="pdfText"></label>
 <label id="docLinkLabel"><i data-lucide="link-2"></i><span id="docLinkTitle"></span><input type="checkbox" id="docLink"></label>
 <button id="docForget"><i data-lucide="rotate-ccw"></i>Kayıtlı konumu unut</button>
@@ -122,8 +123,17 @@
 </div>
 <ol id="docResults" aria-label="Arama sonuçları"></ol>
 </div>
+<div id="docContents" role="group" aria-label="İçindekiler" tabindex="-1" hidden>
+<strong>İçindekiler</strong>
+<small id="docContentsProgress"></small>
+<p id="docContentsStatus" role="status"></p>
+<ol id="docContentsList" aria-label="Başlıklar"></ol>
+<button type="button" id="docContentsAll" hidden>Tüm başlıkları göster · spoiler olabilir</button>
+</div>
 <div id="docNotice" role="status" hidden></div>
-<div id="docScroll" tabindex="0"><div id="docPage"></div></div>
+<div id="docScroll" tabindex="0" aria-describedby="docFocusHint" aria-keyshortcuts="Enter"><div id="docPage"></div></div>
+<span id="docFocusHint" hidden>Denetimleri gizlemek veya göstermek için metne dokun ya da Enter tuşuna bas.</span>
+<p id="docFocusState" role="status"></p>
 <div id="docTrail" hidden>
 <button id="docBack"></button>
 <span id="docPreview" role="status"></span>
@@ -151,4 +161,5 @@
 <small>Not yalnızca bu cihazda kalır.</small>
 </form>
 </dialog>
+<dialog id="docShelf" aria-label="Kitaplık"></dialog>
 </body></html>

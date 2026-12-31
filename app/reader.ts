@@ -1,9 +1,12 @@
-import {readDocument,extension,type DocumentSource} from './formats.ts'
+import {readDocument,extension,type DocumentSource,type OutlineEntry} from './formats.ts'
 import {fold,matcher} from './reader-text.ts'
 import {parseProgress,packProgress,type Note,type SceneContext} from './reader-store.ts'
 import {createSearch} from './reader-search.ts'
 import {createNotes} from './reader-notes.ts'
 import {icon,drawIcons,fileIcon} from './reader-icons.ts'
+import {createContents} from './reader-contents.ts'
+import {rememberBook} from './reader-shelf.ts'
+export {showShelf,shelfBack} from './reader-shelf.ts'
 export type ReaderHost={
   book:()=>{title:string,first:number,last:number,timed:boolean}
   follow:(page:number)=>void
@@ -16,10 +19,11 @@ const input=(id:string)=>el<HTMLInputElement>(id)
 const btn=(id:string)=>el<HTMLButtonElement>(id)
 const dialog=el<HTMLDialogElement>('viewer'),area=el('docScroll'),page=el('docPage'),number=input('docNumber')
 const flow=input('pdfText'),link=input('docLink'),query=input('docQuery'),tone=el<HTMLSelectElement>('docTone')
-const prefs=el('docOptions'),search=el('docFinder'),marks=el('docMarks'),editor=el('docEditor'),actions=el('docMenu')
+const prefs=el('docOptions'),search=el('docFinder'),marks=el('docMarks'),editor=el('docEditor'),actions=el('docMenu'),headings=el('docContents')
 // Aynı anda tek panel açık kalır; her biri onu açan düğmeye bağlıdır.
-const panels:[HTMLElement,HTMLButtonElement][]=[[actions,btn('docMenuButton')],[prefs,btn('docPrefs')],[search,btn('docFind')],[marks,btn('docMark')],[editor,btn('docMark')]]
+const panels:[HTMLElement,HTMLButtonElement][]=[[actions,btn('docMenuButton')],[prefs,btn('docPrefs')],[search,btn('docFind')],[marks,btn('docMark')],[editor,btn('docMark')],[headings,btn('docMenuButton')]]
 const trailBar=el('docTrail'),forgetAsk=el('docForgetAsk')
+const topBar=dialog.querySelector<HTMLElement>('.folio-top')!,bottomBar=dialog.querySelector<HTMLElement>('.folio-bottom')!
 const looks=['font','leading','width'] as const
 const look={font:el<HTMLSelectElement>('docFont'),leading:el<HTMLSelectElement>('docLeading'),width:el<HTMLSelectElement>('docWidth')}
 const notice=(s='')=>{el('docNotice').textContent=s;el('docNotice').hidden=!s}
@@ -33,11 +37,17 @@ type Stop={index:number,scroll:number,top:number,layout:string,visit:boolean}
 let anchor:Stop|undefined,trail:Stop[]=[],visitStart=0,forgotten=false
 // Sayfa içi arama kaydırmadan önceki yer ve aramanın getirdiği nokta.
 let lookout:{from:Stop,landed:number}|undefined
+// Kitaplığa yalnızca ilk sayfası gerçekten gösterilen belge yazılır.
+let unshelved:File|undefined
+// Göz atma başlarken gerçek sayfada görülmüş başlık hedefleri. Kümede olmayan okunmamış sayılır.
+let glimpsed=new Set<string>()
+// İçindekiler okunduktan sonra eksik işaretler için sayfa belge başına en çok bir kez yeniden çizilir.
+let remarked=false
 const image=()=>['cbz','png','jpg','jpeg','gif','webp'].includes(kind)
 const graphic=()=>kind==='pdf'&&!flow.checked||image()
 const reading=()=>anchor?.index??index
 // Kaydırma oranı geçici paneller kapalıymış gibi ölçülür; geçmiş çubuğu veya arama açıkken konum kaymaz.
-const span=()=>Math.max(1,[trailBar,actions,search,prefs,marks,editor,el('docNotice')]
+const span=()=>Math.max(1,[trailBar,actions,search,prefs,marks,editor,headings,el('docNotice')]
   .reduce((height,panel)=>height-panel.offsetHeight,area.scrollHeight-area.clientHeight))
 const layout=()=>[zoom,area.clientWidth,flow.checked,...looks.map(name=>look[name].value)].join()
 function remember(){
@@ -59,6 +69,9 @@ function dispose(){
   ready=false;rendering++;key=''
   source?.dispose();source=undefined
   anchor=lookout=undefined;trail=[];visitStart=0;forgotten=false
+  unshelved=undefined;glimpsed=new Set();remarked=false
+  focusMode(false)
+  contents.reset()
   pins={marks:[],notes:{}}
   clearHits()
   finder.reset()
@@ -77,9 +90,10 @@ function music(){
   play.setAttribute('aria-pressed',String(s.playing))
 }
 function menu(target?:HTMLElement){
+  if(target)focusMode(false)
   for(const [panel] of panels)panel.hidden=panel!==target
-  for(const [panel,opener] of panels)if(panel!==editor)
-    opener.setAttribute('aria-expanded',String(panel===target||panel===marks&&target===editor))
+  for(const [,opener] of panels)
+    opener.setAttribute('aria-expanded',String(panels.some(([panel,other])=>other===opener&&panel===target)))
   forgetAsk.hidden=true
   if(search.hidden)clearHits()
 }
@@ -103,6 +117,7 @@ function controls(doc?:DocumentSource){
   const enable=(id:string,on:boolean)=>{btn(id).hidden=btn(id).disabled=!on}
   enable('docFind',!!doc&&!image())
   for(const id of ['docPrefs','docMark','docForget'])enable(id,!!doc)
+  enable('docContentsOpen',!!doc?.outline)
   el('docPager').hidden=!doc||doc.count<2
   el('pdfTextLabel').hidden=el('docLinkLabel').hidden=!doc||kind!=='pdf'
 }
@@ -126,6 +141,27 @@ function drawTrail(){
   btn('docHere').hidden=btn('docHome').hidden=!anchor
   btn('docHits').hidden=!anchor||!finder.hasResults()
   trailBar.hidden=!anchor&&!last
+  measure()
+}
+
+// Odaklı okuma: çubuklar akıştan çıkar, yerlerini aynı ölçüde iç boşluk alır.
+// Metin ekranda ve kaydırma konumu yerinde kalır; yalnızca görünen alan büyür.
+const focused=()=>dialog.hasAttribute('data-focus')
+function measure(){
+  dialog.style.setProperty('--bar-top',topBar.offsetHeight+'px')
+  dialog.style.setProperty('--bar-bottom',bottomBar.offsetHeight+trailBar.offsetHeight+'px')
+}
+/** Durum değiştiyse `true`. */
+function focusMode(on:boolean){
+  if(on===focused())return false
+  // Ölçü geçişten önce alınır; ara düzen kaydırmayı kırpmasın.
+  if(on)measure()
+  dialog.toggleAttribute('data-focus',on)
+  // Gizlenen bir düğmede kalan odak metne döner; Escape ve ok tuşları çalışmaya devam eder.
+  if(on)area.focus({preventScroll:true})
+  el('docFocusState').textContent=on?'Odaklı okuma. Denetimler gizli. Geri getirmek için metne dokun veya Escape tuşuna bas.':
+    dialog.open&&ready?'Denetimler gösteriliyor.':''
+  return true
 }
 async function show(n:number,at=0,exact?:Stop){
   const doc=source
@@ -157,11 +193,20 @@ async function show(n:number,at=0,exact?:Stop){
     ready=true
     remember();applyLink()
     if(!search.hidden)highlight()
+    contents.draw()
+    shelve(doc)
   }catch{
     if(ticket!==rendering)return
+    focusMode(false)
     page.replaceChildren()
     notice('Bu sayfa gösterilemedi. Başka bir sayfa veya dosya seç.')
   }
+}
+function shelve(doc:DocumentSource){
+  const file=unshelved
+  unshelved=undefined
+  // Raf yazılamasa da belge açık kalır.
+  try{if(file)rememberBook(file,key,doc.count)}catch{}
 }
 // Çizim sürerken piksel konumu anlamsızdır; boş düzen imzası oran ile geri yüklemeyi seçtirir.
 const here=():Stop=>({index,scroll,top:area.scrollTop,layout:ready?layout():'',visit:!!anchor})
@@ -190,6 +235,7 @@ async function visit(n:number,from?:Stop){
   if(!valid(n)||!from&&n===index)return
   if(!from&&anchor?.index===n){home();return}
   capture()
+  if(!anchor)glimpsed=visible(from?.top)
   const stop=!anchor&&from||here()
   const first=!anchor
   if(first){anchor=stop;visitStart=trail.length}
@@ -220,8 +266,46 @@ function adopt(){
   trail=trail.slice(0,visitStart).concat({...stop,visit:false})
   capture();remember()
   notice()
-  drawTrail();finder.bound();applyLink()
+  drawTrail();finder.bound();contents.draw();applyLink()
 }
+const headingMarks=()=>Array.from(page.querySelectorAll<HTMLElement>('[data-kita-heading]'))
+/** Ekranda görülen veya üstte kalan başlık hedefleri; paneller kapalıymış gibi ölçülür.
+    Sayfa hazır değilse veya işaret yoksa hiçbiri görülmüş sayılmaz. */
+function visible(top=area.scrollTop){
+  if(!ready)return new Set<string>()
+  const limit=top+area.scrollHeight-span(),start=area.getBoundingClientRect().top-area.scrollTop
+  return new Set(headingMarks().filter(node=>node.getBoundingClientRect().top-start<limit).map(node=>node.dataset.kitaHeading!))
+}
+/** PDF işaretleri başlıklar okunduktan sonraki çizimde oluşur. */
+function remark(entries:OutlineEntry[]){
+  if(remarked||anchor||!ready||headings.hidden)return
+  const present=new Set(headingMarks().map(node=>node.dataset.kitaHeading))
+  if(!entries.some(e=>e.index===index&&e.anchor&&!present.has(e.anchor)))return
+  remarked=true
+  capture() // Henüz yazılmamış son kaydırma yeniden çizimde kaybolmasın.
+  void show(index,scroll,here())
+}
+/** Başlığa gitmek de göz atmadır: gerçek konum, arama sınırı ve müzik yerinde kalır. */
+async function toHeading(entry:OutlineEntry){
+  if(!valid(entry.index))return
+  const from=origin()
+  menu()
+  const ticket=rendering+1
+  await visit(entry.index,from)
+  if(ticket!==rendering||!ready)return
+  const target=entry.anchor?page.querySelector<HTMLElement>('[data-kita-heading="'+CSS.escape(entry.anchor)+'"]'):null
+  if(!target){area.focus({preventScroll:true});return}
+  area.scrollTop+=target.getBoundingClientRect().top-area.getBoundingClientRect().top-12
+  target.tabIndex=-1
+  target.focus({preventScroll:true})
+  capture()
+}
+const contents=createContents({
+  source:()=>source,current:reading,
+  seen:()=>anchor?glimpsed:visible(),
+  loaded:remark,
+  visit:entry=>void toHeading(entry)
+})
 let hits:HTMLElement[]=[],hit=-1
 function clearHits(){
   for(const node of hits)node.replaceWith(document.createTextNode(node.textContent||''))
@@ -325,6 +409,7 @@ export async function openDocument(file:File,player:ReaderHost){
     pins={marks:saved.marks,notes:saved.notes}
     controls(opened)
     finder.ready()
+    unshelved=file
     await show(index,scroll)
   }catch(e){
     if(ticket!==revision)return
@@ -335,17 +420,50 @@ export async function openDocument(file:File,player:ReaderHost){
 area.onscroll=()=>{clearTimeout(scrollTimer);scrollTimer=window.setTimeout(capture,200)}
 dialog.onclose=()=>{revision++;dispose();notice()}
 dialog.oncancel=e=>{
-  // Escape önce açık paneli, sonra belgeyi kapatır.
-  if(dismiss())e.preventDefault()
+  // Escape önce açık paneli, sonra odaklı okumayı, en son belgeyi kapatır.
+  if(dismiss()||focusMode(false))e.preventDefault()
   else capture()
 }
 /** Android geri tuşu dialog olaylarına ulaşmaz; aynı sıra buradan işler. */
 export function stepBack(){
-  if(!dialog.open||dismiss())return
+  if(!dialog.open||dismiss()||focusMode(false))return
   capture();dialog.close()
 }
-// Metne dokunmak menüleri kapatır. Arama ve not taslağı açık kalır.
-area.onclick=()=>{if(!actions.hidden||!prefs.hidden||!marks.hidden)menu()}
+const panelOpen=()=>panels.some(([panel])=>!panel.hidden)
+const selecting=()=>getSelection()?.isCollapsed===false
+// Dokunuşun başı: sürükleme, uzun basma, seçim ve panel kapatma tek dokunuş sayılmaz.
+let press:{x:number,y:number,time:number,blocked:boolean}|undefined,tapped=false
+area.onpointerdown=e=>{
+  if(!e.isPrimary){if(press)press.blocked=true;return}
+  press={x:e.clientX,y:e.clientY,time:e.timeStamp,blocked:e.button!==0||panelOpen()||selecting()}
+}
+area.oncontextmenu=()=>{if(press)press.blocked=true}
+area.onpointercancel=()=>{press=undefined}
+area.onclick=e=>{
+  const start=press
+  press=undefined
+  // Metne dokunmak menüleri kapatır. Arama ve not taslağı açık kalır.
+  if(!actions.hidden||!prefs.hidden||!marks.hidden||!headings.hidden){menu();return}
+  // Çift tıklayıp sözcük seçmek ilk tıklamanın geçişini geri alır.
+  if(e.detail>1){
+    if(tapped)focusMode(!focused())
+    tapped=false
+    return
+  }
+  tapped=false
+  if(!ready||panelOpen()||start?.blocked||selecting())return
+  if(start&&(Math.hypot(e.clientX-start.x,e.clientY-start.y)>10||e.timeStamp-start.time>450))return
+  // Bağlantı, denetim ve kaydırma çubuğu kendi işini yapar.
+  const target=e.target as Element
+  if(target.closest('a,button,input,select,textarea,label,summary,audio,video')||target===area&&e.offsetX>=area.clientWidth)return
+  tapped=focusMode(!focused())
+}
+btn('docContentsOpen').onclick=e=>{
+  menu(headings)
+  headings.focus({preventScroll:true})
+  contents.open()
+  if(!e.detail)contents.focus()
+}
 window.addEventListener('pagehide',capture)
 btn('docClose').onclick=()=>{capture();dialog.close()}
 btn('docNext').onclick=()=>void show(index+1)
@@ -389,7 +507,7 @@ function forget(everything:boolean,message:string){
   forgotten=true
   home() // Önizlemedeyken unutmak spoiler sınırını ileri taşımasın.
   trail=[]
-  remember();notes.draw();drawTrail();finder.bound()
+  remember();notes.draw();drawTrail();finder.bound();contents.draw()
   chosen()
   notice(message)
 }
@@ -412,13 +530,21 @@ btn('docPlus').onclick=()=>resize(zoom+10)
 btn('docReset').onclick=()=>resize(100)
 let lastWidth=window.innerWidth
 window.addEventListener('resize',()=>{
+  if(focused())measure()
   if(lastWidth===window.innerWidth)return
   lastWidth=window.innerWidth
   clearTimeout(resizeTimer)
   if(dialog.open&&graphic())resizeTimer=window.setTimeout(()=>void show(index,scroll),180)
 })
 dialog.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){if(dismiss())e.preventDefault();return}
+  if(e.key==='Escape'){if(dismiss()||focusMode(false))e.preventDefault();return}
+  // Sekme ile gezinen klavye kullanıcısı denetimleri geri alır.
+  if(e.key==='Tab'){focusMode(false);return}
+  if(e.key==='Enter'&&e.target===area){
+    e.preventDefault()
+    if(focused()||ready&&!panelOpen())focusMode(!focused())
+    return
+  }
   if(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||e.target instanceof HTMLTextAreaElement)return
   if(!e.altKey&&!e.metaKey&&!e.ctrlKey&&area.scrollWidth<=area.clientWidth&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
     e.preventDefault();void show(index+(e.key==='ArrowLeft'?-1:1))

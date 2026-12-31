@@ -1,12 +1,19 @@
 ﻿import {marked} from 'marked'
 import sanitize from 'dompurify'
 import {openArchive,imageType} from './archives.ts'
+import {cleanTitle,lazyOutline,pdfOutline,OUTLINE_LIMIT,type PdfTarget} from './reader-outline.ts'
+
+/** `index` sıfır tabanlı kaynak sayfası, `level` sıfır tabanlı derinlik.
+    `anchor`: çizilen sayfada aynı `data-kita-heading` değerini taşıyan öğe. */
+export type OutlineEntry={title:string,index:number,level:number,anchor?:string}
 
 export type DocumentSource={
   count:number
   render(index:number,width:number,text:boolean):Promise<HTMLElement>
   /** Arama için sayfa metni. Çizim yapmaz, görsel yüklemez. Görsel belgelerde yoktur. */
   text?(index:number):Promise<string>
+  /** Belgenin kendi içindekiler yapısı, sayfa sırasıyla. İlk çağrıda okunur; yoksa veya okunamazsa boştur. */
+  outline?():Promise<OutlineEntry[]>
   dispose():void
 }
 const noop=()=>{}
@@ -21,6 +28,7 @@ function prose(text:string,kind:string){
       ALLOWED_ATTR:[],ALLOW_DATA_ATTR:false,ALLOW_ARIA_ATTR:false,RETURN_DOM_FRAGMENT:true
     })
     if(fragment)article.append(fragment)
+    headings(article).forEach((heading,i)=>{heading.dataset.kitaHeading='kh-'+i})
   }else{
     const pre=document.createElement('pre')
     if(kind==='txt')pre.className='prose'
@@ -28,6 +36,49 @@ function prose(text:string,kind:string){
     article.append(pre)
   }
   return article
+}
+const headings=(article:HTMLElement)=>Array.from(article.querySelectorAll<HTMLElement>('h1,h2,h3,h4,h5,h6'))
+  .filter(heading=>cleanTitle(heading.textContent)).slice(0,OUTLINE_LIMIT)
+type TextItems=Awaited<ReturnType<import('pdfjs-dist').PDFPageProxy['getTextContent']>>['items']
+const joined=(items:TextItems)=>items.map(x=>'str' in x?x.str+(x.hasEOL?'\n':' '):'').join('')
+/** Metin görünümünde her yer imini, hedef yüksekliğinin hemen altındaki satırın önüne koyar. */
+function markText(pre:Element,items:TextItems,targets:PdfTarget[]){
+  const cuts=targets.map(({anchor,y})=>{
+    let at=y===null?0:items.length,best=-Infinity
+    if(y!==null)items.forEach((item,i)=>{
+      if('str' in item&&item.str.trim()&&item.transform[5]<=y+2&&item.transform[5]>best){best=item.transform[5];at=i}
+    })
+    return {anchor,at}
+  }).sort((a,b)=>a.at-b.at)
+  const parts=[0,...cuts.map(c=>c.at)].map((from,i)=>joined(items.slice(from,cuts[i]?.at??items.length)).normalize('NFC'))
+  const first=parts.findIndex(part=>part.trim()),last=parts.findLastIndex(part=>part.trim())
+  pre.textContent=''
+  parts.forEach((part,i)=>{
+    if(i<=first)part=part.trimStart()
+    if(i>=last)part=part.trimEnd()
+    pre.append(part)
+    if(cuts[i]){
+      const marker=document.createElement('span')
+      marker.dataset.kitaHeading=cuts[i].anchor
+      pre.append(marker)
+    }
+  })
+}
+/** Tuvalin üstüne yalnızca kaydırma hedefi olan görünmez işaretler koyar. */
+function markCanvas(canvas:HTMLCanvasElement,viewport:import('pdfjs-dist').PageViewport,targets:PdfTarget[]){
+  const frame=document.createElement('div')
+  frame.style.position='relative'
+  frame.append(canvas)
+  const [left,,,top]=viewport.viewBox
+  for(const {anchor,x,y} of targets){
+    const point=viewport.convertToViewportPoint(x??left,y??top)
+    const marker=document.createElement('span')
+    marker.dataset.kitaHeading=anchor
+    marker.style.cssText='position:absolute;left:0;width:1px;height:1px;pointer-events:none'
+    marker.style.top=Math.max(0,Math.min(99.9,point[1]/viewport.height*100||0))+'%'
+    frame.append(marker)
+  }
+  return frame
 }
 function tableSource(text:string,delimiter:string):DocumentSource{
   const rows:string[][]=[]
@@ -70,19 +121,28 @@ async function pdf(file:File):Promise<DocumentSource>{
   try{
     const doc=await task.promise
     let drawing:ReturnType<import('pdfjs-dist').PDFPageProxy['render']>|undefined
-    const words=async(page:import('pdfjs-dist').PDFPageProxy)=>(await page.getTextContent()).items
-      .map(x=>'str' in x?x.str+(x.hasEOL?'\n':' '):'').join('').normalize('NFC').trim()
-    return {count:doc.numPages,dispose(){drawing?.cancel();void task.destroy()},
+    const words=(items:TextItems)=>joined(items).normalize('NFC').trim()
+    // Yer imi konumları içindekiler istenince dolar; öncesinde çizim değişmez.
+    let targets=new Map<number,PdfTarget[]>()
+    const contents=lazyOutline(async alive=>{
+      const found=await pdfOutline(doc,alive)
+      targets=found.targets
+      return found.entries
+    })
+    return {count:doc.numPages,outline:contents.read,dispose(){contents.dispose();drawing?.cancel();void task.destroy()},
     async text(i){
       const page=await doc.getPage(i+1)
-      try{return await words(page)}finally{page.cleanup()}
+      try{return words((await page.getTextContent()).items)}finally{page.cleanup()}
     },
     async render(i,width,text){
       drawing?.cancel()
       const page=await doc.getPage(i+1)
       try{
         if(text){
-          return prose(await words(page)||'Bu sayfada seçilebilir metin yok. PDF görünümüne dönebilirsin.','txt')
+          const {items}=await page.getTextContent(),full=words(items),marks=targets.get(i)
+          const article=prose(full||'Bu sayfada seçilebilir metin yok. PDF görünümüne dönebilirsin.','txt')
+          if(full&&marks)markText(article.firstElementChild!,items,marks)
+          return article
         }
         const base=page.getViewport({scale:1})
         const scale=Math.min(width*Math.min(devicePixelRatio||1,2)/base.width,
@@ -93,7 +153,8 @@ async function pdf(file:File):Promise<DocumentSource>{
         canvas.setAttribute('aria-label','PDF · Sayfa '+(i+1))
         drawing=page.render({canvas,viewport})
         await drawing.promise
-        return canvas
+        const marks=targets.get(i)
+        return marks?markCanvas(canvas,viewport,marks):canvas
       }finally{page.cleanup()}
     }}
   }catch(e){
@@ -137,7 +198,10 @@ export async function readDocument(file:File):Promise<DocumentSource>{
   }
   if(['md','markdown','html','htm'].includes(kind)){
     if(text.length>1500000)throw Error('Biçimlendirilmiş metin 1,5 milyon karakter sınırını aşıyor.')
-    return {count:1,dispose:noop,async render(){return prose(text,kind)}}
+    const contents=lazyOutline(async()=>headings(prose(text,kind)).map(heading=>({
+      title:cleanTitle(heading.textContent),index:0,level:Number(heading.localName[1])-1,anchor:heading.dataset.kitaHeading!
+    })))
+    return {count:1,outline:contents.read,dispose:contents.dispose,async render(){return prose(text,kind)}}
   }
   const chunks:string[]=[]
   for(let start=0;start<text.length;){

@@ -96,4 +96,20 @@ body:has(#viewer[open]){overflow:hidden}
 #viewer[data-width=narrow] #docPage{max-width:56ch;padding-inline:clamp(20px,8vw,64px)}
 #viewer[data-width=wide] #docPage{max-width:112ch;padding-inline:clamp(0px,1vw,12px)}
 #viewer #docPage.graphic{max-width:none;padding:0}
+#docContents{display:flex;flex-direction:column;gap:6px;flex:0 1 auto;min-height:0;max-height:60dvh;overflow:auto;padding:8px max(12px,calc((100% - 1020px)/2));border-bottom:1px solid var(--line);background:var(--panel)}
+#docContents>*{flex:none}
+#docContents:focus-visible,#docScroll:focus-visible{outline-offset:-2px}
+#docContents small{font-size:13px;color:var(--muted)}
+#docContents small:empty,#docContentsStatus:empty,#docContentsList:empty{display:none}
+#docContentsStatus{font-size:14px}
+#docContentsList{list-style:none;margin:0;padding:0}
+#viewer #docContentsList button{display:block;width:100%;min-height:44px;text-align:left;justify-items:normal;padding-block:6px;padding-inline-end:10px;font-size:15px;overflow-wrap:anywhere}
+#docContentsList small{display:block}
+#viewer #docContentsList [aria-current]{color:var(--gold);box-shadow:inset 3px 0 var(--gold)}
+#viewer #docContentsAll{align-self:flex-start;padding:0 12px;border:1px solid var(--line);background:var(--bg);font-size:14px}
+#docFocusState{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* Odaklı okuma: çubuklar ölçülebilsin diye gizlenir, kaldırılmaz. Boşluk yerlerini tutar. */
+#viewer[data-focus] :is(.folio-top,.folio-bottom,#docTrail){position:absolute;left:0;right:0;visibility:hidden}
+#viewer[data-focus] #docScroll{padding-top:calc(12px + var(--bar-top));padding-bottom:calc(12px + var(--bar-bottom))}
+#viewer[data-focus] #docScroll:focus-visible{outline:none}
 @media(max-width:420px){#docPreview:not(:empty){flex-basis:100%}.folio-top,.folio-bottom,#docPager{gap:2px}.folio-top,.folio-bottom{padding:5px 6px}#docNumber{width:53px}#docCount{font-size:12px}.folio-name strong{font-size:14px}}

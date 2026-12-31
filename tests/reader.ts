@@ -678,7 +678,7 @@ scenario('Arama ve geçmiş ziyareti gerçek konumu korur, geri dönüş kaydır
   await shows(page,'Bir satırı')
   assert.equal(await page.locator('#docTrail').isVisible(),false)
   await jump(page,3)
-  await shows(page,'Üç satırı')
+  await shows(page,'Üç satırı');await record(page)
   await page.locator('#docScroll').evaluate(node=>{node.scrollTop=700})
   await search(page,'ostrit')
   assert.deepEqual(await results(page),['Sayfa 1','Sayfa 2'])
@@ -706,7 +706,7 @@ scenario('Arama ve geçmiş ziyareti gerçek konumu korur, geri dönüş kaydır
   assert.equal(await page.locator('#docTrail').isVisible(),false)
 
   // Önizlemede kapatılan belge gerçek konumdan açılır.
-  await jump(page,3);await shows(page,'Üç satırı')
+  await jump(page,3);await shows(page,'Üç satırı');await record(page)
   await page.locator('#docScroll').evaluate(node=>{node.scrollTop=700})
   await search(page,'ostrit')
   await result(page,2);await shows(page,'İki satırı')
@@ -733,7 +733,7 @@ scenario('Aynı sayfadaki sonuç, açık aramayla dönüş ve unutma gerçek kon
   const file=save('ayni.epub',pack(epubParts([long('Bir','Ostrit'),long('İki'),long('Üç','Ostrit')])))
   const back=()=>page.waitForFunction(()=>Math.abs(document.getElementById('docScroll')!.scrollTop-900)<3)
   await open(page,file)
-  await jump(page,3);await shows(page,'Üç satırı')
+  await jump(page,3);await shows(page,'Üç satırı');await record(page)
   await page.locator('#docScroll').evaluate(node=>{node.scrollTop=900})
   await page.waitForTimeout(300) // Kaydırma kaydı gecikmeli yazılır.
   const place=await record(page)
@@ -1207,4 +1207,353 @@ scenario('Android geri önce açık paneli, sonra belgeyi kapatır; ana ekranda 
   await at(page,2)
   await close(page)
   await claimed(page,false)
+},{width:320,height:700})
+
+// ---------------------------------------------------------------- İçindekiler
+
+/** Yer imli PDF. Başlık yüksekliği PDF koordinatıdır (alt kenardan). */
+function bookmarked(pages:[title:string,y:number][][],height=1600){
+  const root=4+pages.length*2,items=pages.flatMap((list,page)=>list.map(([title,y])=>({title,y,page})))
+  const objects=[`<< /Type /Catalog /Pages 2 0 R /Outlines ${root} 0 R >>`,
+    `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_,i)=>4+i*2+' 0 R').join(' ')}] >>`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']
+  pages.forEach((list,i)=>{
+    const content=`BT /F1 18 Tf 30 ${height-40} Td (${SECRET} yaprak${i+1}) Tj ET`+list.map(([title,y])=>` BT /F1 14 Tf 30 ${y-20} Td (${title} satiri) Tj ET`).join('')
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 ${height}] /Resources << /Font << /F1 3 0 R >> >> /Contents ${objects.length+2} 0 R >>`,
+      `<< /Length ${content.length} >>\nstream\n${content}\nendstream`)
+  })
+  objects.push(`<< /Type /Outlines /First ${root+1} 0 R /Last ${root+items.length} 0 R /Count ${items.length} >>`,
+    ...items.map((item,i)=>`<< /Title (${item.title}) /Parent ${root} 0 R /Dest [${4+item.page*2} 0 R /XYZ 0 ${item.y} 0]`+
+      (i?` /Prev ${root+i} 0 R`:'')+(i<items.length-1?` /Next ${root+i+2} 0 R`:'')+' >>'))
+  let out='%PDF-1.4\n'
+  const offsets=objects.map((body,i)=>{const at=out.length;out+=`${i+1} 0 obj\n${body}\nendobj\n`;return at})
+  const start=out.length
+  out+=`xref\n0 ${objects.length+1}\n0000000000 65535 f \n`+offsets.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')
+  return out+`trailer\n<< /Size ${objects.length+1} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`
+}
+async function contentsPanel(page:Page){
+  await fileMenu(page)
+  await page.click('#docContentsOpen')
+  await page.waitForSelector('#docContents:not([hidden])')
+  await page.waitForFunction(()=>document.querySelector('#docContentsStatus')!.textContent!=='Başlıklar okunuyor…')
+}
+const titles=(page:Page)=>page.locator('#docContentsList button').allInnerTexts().then(list=>list.map(t=>t.split('\n')[0].trim()))
+const listed=(page:Page,...names:string[])=>page.waitForFunction(expected=>
+  [...document.querySelectorAll('#docContentsList button')].map(b=>b.firstChild!.textContent).join('|')===expected,names.join('|'))
+/** Listede bir an bile görünen her başlık. */
+const watch=(page:Page)=>page.evaluate(()=>{
+  const seen=(window as any).shown=new Set<string>()
+  new MutationObserver(()=>{for(const b of document.querySelectorAll('#docContentsList button'))seen.add(b.firstChild!.textContent!)})
+    .observe(document.getElementById('docContentsList')!,{childList:true,subtree:true})
+})
+const everShown=(page:Page)=>page.evaluate(()=>[...(window as any).shown as Set<string>])
+const entry=(page:Page,name:string)=>page.locator('#docContentsList button').filter({hasText:name}).click()
+
+scenario('PDF: çizili sayfada aşağıdaki başlık okunmuş sayılmaz, görünen başlık ilk açılışta gelir',async page=>{
+  const file=save('yerimi.pdf',bookmarked([[['Gorunen',1590],['Asagidaki',120]],[['Ileride',1590]]]))
+  await open(page,file)
+  await drawn(page)
+  await watch(page)
+  await contentsPanel(page)
+  await listed(page,'Gorunen')
+  assert.deepEqual(await everShown(page),['Gorunen'],'görülmemiş başlık bir an gösterildi')
+  assert.equal(await page.locator('#docContentsAll').isVisible(),true)
+  await page.click('#docContentsAll')
+  await listed(page,'Gorunen','Asagidaki','Ileride')
+  assert.equal(await page.locator('#docContentsList button').filter({hasText:'okumadığın bölüm'}).count(),2)
+  // Aynı sayfadaki başlığa gitmek göz atmadır.
+  await entry(page,'Asagidaki')
+  await page.waitForFunction(()=>document.getElementById('docScroll')!.scrollTop>1000)
+  assert.match(await page.textContent('#docPreview')??'',/kaldığın yer: sayfa 1/)
+  assert.deepEqual([(await record(page)).index,(await record(page)).scroll],[0,0])
+  await contentsPanel(page)
+  await listed(page,'Gorunen')
+  await page.click('#docHome')
+  await page.waitForFunction(()=>document.getElementById('docScroll')!.scrollTop===0)
+  await drawn(page)
+  // Okuyarak aşağı inince başlık kendiliğinden açılır.
+  await page.click('#docMenuButton')
+  await page.keyboard.press('Escape')
+  await page.locator('#docScroll').evaluate(node=>{node.scrollTop=node.scrollHeight})
+  await contentsPanel(page)
+  await listed(page,'Gorunen','Asagidaki')
+},{width:900,height:760})
+
+scenario('PDF: başlıklar okunmadan başlayan göz atmada gerçek sayfanın başlıkları gizli kalır',async page=>{
+  await open(page,save('once-ara.pdf',bookmarked([[['Gorunen',1590],['Asagidaki',120]],[['Ileride',1590]]])))
+  await drawn(page)
+  await search(page,'yaprak2','all')
+  await result(page,2);await at(page,2)
+  await watch(page)
+  await contentsPanel(page)
+  assert.deepEqual(await titles(page),[])
+  assert.deepEqual(await everShown(page),[])
+  assert.match(await page.textContent('#docContentsStatus')??'',/Okuduğun yere kadar başlık yok/)
+  await page.click('#docContentsAll')
+  await listed(page,'Gorunen','Asagidaki','Ileride')
+  await page.click('#docHome');await at(page,1);await shows(page,'yaprak1')
+  // Metin görünümünde sayfa üç satırdır: iki başlık da gerçekten ekranda.
+  await contentsPanel(page)
+  await listed(page,'Gorunen','Asagidaki')
+})
+
+scenario('Başlık görünürlüğü çizim başına bir kez ölçülür',async page=>{
+  await open(page,save('cok-baslik.md',Array.from({length:600},(_,i)=>'## Baslik '+i).join('\n\n')))
+  await shows(page,'Baslik 599')
+  await page.evaluate(()=>{
+    const original=Element.prototype.getBoundingClientRect
+    ;(window as any).measured=0
+    Element.prototype.getBoundingClientRect=function(){
+      if(this.hasAttribute('data-kita-heading'))(window as any).measured++
+      return original.call(this)
+    }
+  })
+  await contentsPanel(page)
+  await page.waitForFunction(()=>document.querySelector('#docContentsList button'))
+  const [measured,count]=await page.evaluate(()=>[(window as any).measured as number,document.querySelectorAll('#docContentsList button').length])
+  assert(count>0&&count<60,'görünmeyen başlıklar listelendi: '+count)
+  assert(measured>=600&&measured<=1200,'ölçüm sayısı: '+measured)
+})
+
+scenario('Markdown başlıkları okunan yerle sınırlıdır; gezinme göz atma akışını kullanır',async page=>{
+  const filler='Uzun paragraf.\n\n'.repeat(80)
+  await open(page,save('basliklar.md',`# Giris\n\n${filler}## Orta\n\n${filler}## Son\n\n${filler}`))
+  await shows(page,'Uzun paragraf')
+  await record(page)
+  await contentsPanel(page)
+  assert.deepEqual(await titles(page),['Giris'])
+  await page.click('#docContentsAll')
+  assert.deepEqual(await titles(page),['Giris','Orta','Son'])
+  await entry(page,'Son')
+  await page.waitForFunction(()=>document.getElementById('docScroll')!.scrollTop>2000)
+  assert.equal(await page.locator('#docContents').isVisible(),false)
+  assert.equal(await page.locator('#docHere').isVisible(),true)
+  assert.equal((await record(page)).scroll,0)
+  await page.click('#docHome')
+  await page.waitForFunction(()=>document.getElementById('docScroll')!.scrollTop===0)
+  await contentsPanel(page);await page.click('#docContentsAll');await entry(page,'Orta')
+  await page.waitForFunction(()=>document.getElementById('docScroll')!.scrollTop>1000)
+  await page.click('#docHere')
+  assert((await record(page)).scroll>0,'buradan devam konumu yazmadı')
+  await contentsPanel(page)
+  assert.deepEqual(await titles(page),['Giris','Orta'])
+  assert.equal(await page.locator('#docContentsList [aria-current]').innerText(),'Orta')
+  await page.keyboard.press('Escape')
+  assert.equal(await page.locator('#docContents').isVisible(),false)
+  assert.equal(await focused(page),'docMenuButton')
+})
+
+scenario('EPUB içindekiler kalan sayfayı söyler; boş ve desteklenmeyen belge uydurmaz',async page=>{
+  const nav=xhtml('<nav xmlns:epub="http://www.idpf.org/2007/ops" epub:type="toc"><ol><li><a href="c0.xhtml">Birinci</a></li><li><a href="c3.xhtml">Ikinci</a></li></ol></nav>')
+  const parts=epubParts(chapters('Bir','Iki','Uc','Dort','Bes'))
+  parts['OPS/nav.xhtml']=nav
+  parts['OPS/book.opf']=(parts['OPS/book.opf'] as string).replace('<manifest>','<manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>')
+  await open(page,save('bolumlu.epub',pack(parts)))
+  await shows(page,'Bir')
+  await jump(page,2)
+  await contentsPanel(page)
+  assert.deepEqual(await titles(page),['Birinci'])
+  assert.equal(await page.textContent('#docContentsProgress'),'Bölümün 2. sayfasındasın · Sonraki başlık 2 sayfa sonra')
+  await page.click('#docContentsAll')
+  await entry(page,'Ikinci');await at(page,4)
+  // Önizlemede ilerleme gerçek konumdan hesaplanır.
+  await contentsPanel(page)
+  assert.deepEqual(await titles(page),['Birinci'])
+  assert.match(await page.textContent('#docContentsProgress')??'',/2\. sayfasındasın/)
+  await page.click('#docHere')
+  await listed(page,'Birinci','Ikinci')
+  assert.equal(await page.textContent('#docContentsProgress'),'Belgenin sonuna 1 sayfa')
+  await open(page,save('basliksiz.md','yalnızca metin'))
+  await shows(page,'yalnızca metin')
+  assert.equal(await page.locator('#docContents').isVisible(),false)
+  await contentsPanel(page)
+  assert.equal(await page.textContent('#docContentsStatus'),'Bu belgede başlık bulunamadı.')
+  assert.equal(await page.textContent('#docContentsProgress'),'')
+  await open(page,save('duz-metin.txt','düz'))
+  await shows(page,'düz')
+  await fileMenu(page)
+  assert.equal(await page.locator('#docContentsOpen').isVisible(),false)
+})
+
+// ---------------------------------------------------------------- Odaklı okuma
+
+const focusState=(page:Page)=>page.locator('#viewer').evaluate(node=>node.hasAttribute('data-focus'))
+const tap=(page:Page)=>page.locator('#docScroll').click({position:{x:6,y:200}})
+const layoutOf=(page:Page)=>page.evaluate(()=>{
+  const area=document.getElementById('docScroll')!,text=document.querySelectorAll('#docPage p')[30]!
+  return {top:area.scrollTop,height:area.clientHeight,text:text.getBoundingClientRect().top}
+})
+
+scenario('Tek dokunuş çubukları gizler ve getirir; metin yerinde kalır, konum değişmez',async page=>{
+  await open(page,save('odak.epub',pack(epubParts([long('Bir'),long('Iki')]))))
+  await shows(page,'Bir satırı')
+  await record(page)
+  await page.locator('#docScroll').evaluate(node=>{node.scrollTop=900})
+  await page.waitForTimeout(300)
+  const before=await layoutOf(page),saved=await record(page)
+  await tap(page)
+  assert.equal(await focusState(page),true)
+  for(const id of ['docMenuButton','docClose','docNext','docMusic'])assert.equal(await page.locator('#'+id).isVisible(),false,id)
+  const during=await layoutOf(page)
+  assert(during.height>before.height+80,'metin alanı genişlemedi')
+  assert.equal(during.top,before.top)
+  assert(Math.abs(during.text-before.text)<1,'metin yerinden oynadı')
+  await page.waitForTimeout(300)
+  assert.deepEqual(await record(page),saved)
+  assert.equal(await focused(page),'docScroll')
+  await tap(page)
+  assert.equal(await focusState(page),false)
+  assert.deepEqual(await layoutOf(page),before)
+  // Ok tuşları odakta da sayfa çevirir.
+  await tap(page)
+  await page.keyboard.press('ArrowRight');await at(page,2)
+  assert.equal(await focusState(page),true)
+  // Escape önce odaktan, sonra belgeden çıkar.
+  await page.keyboard.press('Escape')
+  assert.equal(await focusState(page),false)
+  assert.equal(await isOpen(page),true)
+  await tap(page)
+  await open(page,save('yeni.txt','yeni belge'))
+  await shows(page,'yeni belge')
+  assert.equal(await focusState(page),false,'yeni belge gizli denetimlerle açıldı')
+})
+
+scenario('Seçim, sürükleme, uzun basma, panel ve çift tıklama odaklı okumayı açmaz',async page=>{
+  await open(page,save('secim.txt','Secilecek uzun bir cumle burada duruyor.\n'.repeat(60)))
+  await shows(page,'Secilecek')
+  await record(page)
+  const box=(await page.locator('#docPage .prose').boundingBox())!
+  const press=async(dx:number,hold=0)=>{
+    await page.mouse.move(box.x+10,box.y+12);await page.mouse.down()
+    if(hold)await page.waitForTimeout(hold)
+    if(dx)await page.mouse.move(box.x+10+dx,box.y+12,{steps:5})
+    await page.mouse.up()
+  }
+  await press(220)
+  assert.equal(await focusState(page),false,'seçim odağı açtı')
+  assert(await page.evaluate(()=>!getSelection()!.isCollapsed))
+  await press(0) // Seçimi bırakan dokunuş da geçiş yapmaz.
+  assert.equal(await focusState(page),false)
+  await press(0,600)
+  assert.equal(await focusState(page),false,'uzun basma odağı açtı')
+  await page.waitForTimeout(600)
+  await page.mouse.dblclick(box.x+20,box.y+12)
+  assert.equal(await focusState(page),false,'çift tıklama odağı açık bıraktı')
+  assert.equal(await page.evaluate(()=>getSelection()!.toString().trim()),'Secilecek')
+  await page.evaluate(()=>getSelection()!.removeAllRanges())
+  for(const id of ['docMenuButton','docPrefs','docMark','docFind']){
+    await page.click('#'+id)
+    await tap(page)
+    assert.equal(await focusState(page),false,id+' açıkken dokunuş odağı açtı')
+  }
+  await page.keyboard.press('Escape')
+  // Klavye: Enter açıp kapatır, Sekme denetimleri geri getirir, Ctrl+F paneli görünür açar.
+  await page.locator('#docScroll').focus()
+  await page.keyboard.press('Enter');assert.equal(await focusState(page),true)
+  await page.keyboard.press('Enter');assert.equal(await focusState(page),false)
+  await page.keyboard.press('Enter');await page.keyboard.press('Tab')
+  assert.equal(await focusState(page),false)
+  await page.locator('#docScroll').focus()
+  await page.keyboard.press('Enter');await page.keyboard.press('Control+f')
+  assert.equal(await focusState(page),false)
+  assert.deepEqual(await openPanels(page),['docFinder'])
+})
+
+scenario('Göz atarken odaklı okuma geçmiş çubuğunu da gizler ve önizlemeyi korur',async page=>{
+  await open(page,save('odak-goz.epub',pack(epubParts([long('Bir','Ostrit'),long('Iki'),long('Uc')]))))
+  await shows(page,'Bir satırı')
+  await jump(page,3);await shows(page,'Uc satırı')
+  await search(page,'ostrit');await result(page,1);await shows(page,'Bir satırı')
+  await record(page)
+  const before=await layoutOf(page)
+  await tap(page)
+  assert.equal(await page.locator('#docHome').isVisible(),false)
+  assert(Math.abs((await layoutOf(page)).text-before.text)<1)
+  await tap(page)
+  assert.equal(await page.locator('#docHome').isVisible(),true)
+  assert.equal((await record(page)).index,2)
+  assert.deepEqual(await layoutOf(page),before)
+},{width:320,height:640})
+
+// ---------------------------------------------------------------- Kitaplık
+
+const shelfOpen=(page:Page)=>page.locator('#docShelf').evaluate(d=>(d as HTMLDialogElement).open)
+const shelved=(page:Page)=>page.evaluate(()=>JSON.parse(localStorage.getItem('shelf-v1')||'{"books":[]}').books as {key:string,name:string,count:number}[])
+async function openShelf(page:Page){
+  await page.click('#readerShelf')
+  await page.waitForSelector('#docShelf[open]')
+}
+
+scenario('Kitaplık yalnız başarıyla açılan belgeyi yazar ve okuma konumuyla yeniden açar',async page=>{
+  await openShelf(page)
+  assert.equal(await page.locator('#docShelf .shelf-item').count(),0)
+  await page.keyboard.press('Escape')
+  assert.equal(await shelfOpen(page),false)
+  await refused(page,save('rafa-girmez.pdf','%PDF-1.4\nbozuk'))
+  await open(page,save('rafta.epub',pack(epubParts(chapters('Bir','Iki','Uc')))))
+  await shows(page,'Bir')
+  await jump(page,2)
+  await close(page)
+  const books=await shelved(page)
+  assert.deepEqual(books.map(b=>[b.name,b.count]),[['rafta.epub',3]])
+  assert.match(books[0].key,/^reader-v1-[0-9a-f]{64}$/)
+  await openShelf(page)
+  // Kitaplık açıkken ana ekranın ok kısayolu seri sayfasını çevirmez.
+  const place=await page.inputValue('#page')
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await page.inputValue('#page'),place)
+  await page.locator('#docShelf .shelf-go').click()
+  await shows(page,'Iki');await at(page,2)
+  assert.equal(await shelfOpen(page),false)
+})
+
+scenario('Açık kitaplıkta dosya seçme, iptal ve bırakılan dosya akışı bozulmaz',async page=>{
+  await openShelf(page)
+  await Promise.all([page.waitForEvent('filechooser'),page.keyboard.press('Control+o')])
+  assert.equal(await shelfOpen(page),true,'iptal edilen seçim kitaplığı kapattı')
+  const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.click('#shelfChoose')])
+  await chooser.setFiles(save('secilen.txt','kitaplıktan seçildi'))
+  await shows(page,'kitaplıktan seçildi')
+  assert.equal(await shelfOpen(page),false)
+  await close(page)
+  await openShelf(page)
+  await page.evaluate(()=>{
+    const data=new DataTransfer()
+    data.items.add(new File(['bırakılan belge'],'birakilan.txt'))
+    document.getElementById('docShelf')!.dispatchEvent(new DragEvent('drop',{dataTransfer:data,bubbles:true,cancelable:true}))
+  })
+  await shows(page,'bırakılan belge')
+  assert.equal(await shelfOpen(page),false,'belge kitaplığın arkasında kaldı')
+},{width:320,height:640})
+
+scenario('Android geri kitaplık adımını, odaklı okumayı ve belgeyi sırayla kapatır',async page=>{
+  await android(page,save('android-raf.txt','android belgesi\n'.repeat(80)))
+  const back=()=>shell(page,s=>s.back())
+  await openShelf(page)
+  await claimed(page,true)
+  await page.click('#shelfTabLists')
+  await back()
+  await page.waitForFunction(()=>!document.querySelector<HTMLDialogElement>('#docShelf')!.open)
+  await claimed(page,false)
+  // Birlikte aç, açık kitaplığın üstüne gelir.
+  await openShelf(page)
+  await shell(page,s=>s.view())
+  await shows(page,'android belgesi')
+  await claimed(page,true)
+  assert.equal(await shelfOpen(page),false)
+  await tap(page)
+  await back()
+  assert.equal(await focusState(page),false)
+  assert.equal(await isOpen(page),true,'geri odaktan çıkarken belgeyi kapattı')
+  await back()
+  await claimed(page,false)
+  await openShelf(page)
+  await claimed(page,true)
+  await page.locator('#docShelf .shelf-more').click()
+  await back()
+  assert.equal(await shelfOpen(page),true,'geri dahili adım yerine kitaplığı kapattı')
+  await back()
+  await claimed(page,false)
+  await back()
+  assert.equal(await shell(page,s=>s.system),1)
 },{width:320,height:700})

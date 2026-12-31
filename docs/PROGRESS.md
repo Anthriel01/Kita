@@ -1,5 +1,14 @@
 # Kıta ilerleme kaydı
 
+## 1.3.0 (versionCode 5)
+
+- Odaklı okuma: metne tek dokunuş çubukları gizler ve getirir. Çubukların yeri iç boşlukla tutulur; metin ve kaydırma konumu oynamaz. Escape ve Android geri sırası: panel, odak, belge. Sistem çubukları ve tarayıcı penceresi kalır.
+- İçindekiler: PDF yer imleri, EPUB nav/NCX, DOCX/ODT başlık stilleri, Markdown/HTML başlıkları. Varsayılan liste okunan yerde biter; aynı sayfada yalnızca görüldüğü doğrulanan başlık gösterilir. Gezinme göz atma akışını kullanır. Sonraki başlığa kalan sayfa yalnızca veriden kesin çıkıyorsa yazılır.
+- Kitaplık: ana ekrandan açılır. Son okunanlar, favoriler, listeler, isteğe bağlı çevrimdışı kopya. Yalnızca açılan belgeler; klasör taraması ve veri aktarma yok.
+- Ana ekranda kitap seçme panelinin adı **Kitap seç** oldu; **Kitaplık** yeni belge ekranıdır. 320 px’te üst çubuk taşması giderildi.
+- Kod: `app/reader-contents.ts`, `app/reader-outline.ts`, `app/reader-shelf.ts`, `app/reader-shelf.css`, `app/shelf-store.ts`; `app/reader.ts`, `app/main.ts`, `app/formats.ts`, `app/archives.ts`.
+- 55 birim ve paket testi, 8 ana arayüz senaryosu, 50 okuyucu senaryosu ve mobil paketleme geçti. Sentetik belgelerle 320 px ve masaüstü görüntüleri gözle kontrol edildi (`.private/ui-1.3/`). İmzalı APK, Android 15 emülatöründe 1.2.1 üzerine kuruldu. PDF konumu, ayraç, not ve kayıtlı parça korundu. Favori, liste, yeniden başlatma sonrası çevrimdışı kopya, Markdown başlıkları, göz atma, odak ve Geri doğrulandı. Fiziksel cihazda denenmedi.
+
 ## 1.2.1 (versionCode 4)
 
 Okuma ekranı sadeleştirildi; yeni özellik yok.
@@ -22,15 +31,14 @@ Okuma ekranı sadeleştirildi; yeni özellik yok.
 - Kod: `app/reader-search.ts`, `app/reader-notes.ts`, `app/reader-store.ts`, `app/reader-text.ts`.
 - 31 birim ve paket testi, 8 ana arayüz senaryosu, 34 okuyucu senaryosu geçti. İmzalı APK Android 15 emülatöründe denendi. PDF arama kapsamı, önizlemede not ve parça kaydı, tekrar açınca konum ve notların korunması, Markdown ve yazı ayarları doğrulandı. Fiziksel cihazda denenmedi.
 
-### Sonraki öncelikler
+### 1.2.0 sonrasındaki plan
 
-ReadEra karşılaştırmasından, sırayla:
+Bu listedeki içindekiler ve son okunanlar rafı 1.3.0 ile eklendi.
 
 1. Ayraç ve notları dışa/içe aktarma (cihaz değişince kayıp olmasın) ve tek yerden notlarda arama.
-2. İçindekiler (EPUB ve Word başlıkları) ve bölümün bitmesine kalan sayfa.
-3. Yalnızca açılan belgeler için son okunanlar rafı. Klasör taraması ayrı ve isteğe bağlı.
-4. Sayfa yerine paragraf alıntısı ve vurgu; EPUB/TXT gibi uzun “sayfalarda” spoiler sınırını kaydırma konumuna indirme.
-5. Taranmış PDF için kenar kırpma ve çift sayfa bölme (basılı sayfa eşlemesi ayrı saklanarak).
+2. Klasör taraması, istenirse ayrı ve isteğe bağlı. (İçindekiler ve açılan belgeler rafı 1.3.0’da eklendi.)
+3. Sayfa yerine paragraf alıntısı ve vurgu; EPUB/TXT gibi uzun “sayfalarda” spoiler sınırını kaydırma konumuna indirme.
+4. Taranmış PDF için kenar kırpma ve çift sayfa bölme (basılı sayfa eşlemesi ayrı saklanarak).
 
 ## 1.1.0
 

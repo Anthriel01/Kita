@@ -100,13 +100,15 @@ test('mobile package holds only shared files and rejects a stray cover or a wron
   const stray=run()
   assert.notEqual(stray.status,0);assert.match(stray.stderr,/Unexpected mobile asset: cover/)
 })
-test('Android back is claimed only for the open reader, with the same names on both sides',()=>{
+test('Android back is claimed only for the open reader or shelf, with the same names on both sides',()=>{
   const native=readFileSync('android/app/src/main/java/com/anthriel/kita/DocumentsPlugin.kt','utf8')
   const web=readFileSync('app/main.ts','utf8')
   assert.match(native,/OnBackPressedCallback\(false\)/)
   assert.match(native,/onBackPressedDispatcher\.addCallback\(activity, back\)/)
   assert.match(native,/fun reading\(call: PluginCall\)[^}]*getBoolean\("open"\)/)
   assert.match(native,/triggerWindowJSEvent\("kita-back"\)/)
-  assert.match(web,/docs\.reading\(\{open:viewer\.open\}\)/)
+  assert.match(web,/docs\.reading\(\{open:viewer\.open\|\|shelf\.open\}\)/)
+  assert.match(web,/\[viewer,shelf\][^\n]*observe\(node,\{attributeFilter:\['open'\]\}\)/)
+  assert.match(web,/if\(!reader\.shelfBack\(\)\)reader\.stepBack\(\)/)
   assert.match(web,/addEventListener\('kita-back'/)
 })

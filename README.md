@@ -12,10 +12,13 @@ Kıta, Witcher kitaplarını okurken bulunduğun sahnenin atmosferine göre müz
 
 ## Dosya okuyucu
 
-Üstteki klasör düğmesiyle dosya aç. PC’de **Ctrl+O** veya sürükleyip bırakma, Android’de dosya yöneticisinden **Birlikte aç → Kıta** da kullanılabilir. Telefonunda Kıta listelenmezse dosyayı uygulamanın içinden seç.
+Üstteki klasör düğmesiyle dosya aç; yanındaki **Kitaplık** daha önce açtıklarını listeler. PC’de **Ctrl+O** veya sürükleyip bırakma, Android’de dosya yöneticisinden **Birlikte aç → Kıta** da kullanılabilir. Telefonunda Kıta listelenmezse dosyayı uygulamanın içinden seç.
 
 - PDF, EPUB, Markdown, TXT, HTML, DOCX, ODT, XLSX, PPTX, CBZ, görseller, tablolar ve kaynak kodu.
-- Üstteki **dosya adı** belge menüsünü açar: başka dosya aç, kayıtlı konumu unut; PDF için ayrıca metin görünümü ve kitapla sayfa eşleme.
+- Üstteki **dosya adı** belge menüsünü açar: başka dosya aç, İçindekiler, kayıtlı konumu unut; PDF için ayrıca metin görünümü ve kitapla sayfa eşleme.
+- Metne bir kez dokunmak çubukları gizler, tekrar dokunmak geri getirir. Telefonun durum ve gezinme çubukları yerinde kalır.
+- **İçindekiler** belgenin kendi başlıklarını gösterir. İleridekiler, sen istemedikçe listelenmez.
+- **Kitaplık** yalnızca Kıta’da açtığın belgeleri tutar: son okunanlar, favoriler, listeler. Klasör taramaz. Son dosya oturum boyunca hazırdır; diğerlerini istersen cihazda kopya saklayarak veya yeniden seçerek açarsın.
 - **Aa** yalnızca görünümü değiştirir: boyut ve zemin; metin belgelerinde yazı ailesi, satır aralığı ve metin genişliği.
 - Büyüteç açık sayfada veya **Belgede ara** ile kaldığın yere kadar Türkçe arar. Sonraki sayfalar, sen **Tüm belge**yi seçmedikçe taranmaz.
 - Sonuçtan veya ayraçtan göz atarken okuma konumun ve müzik değişmez. **Kaldığım yere dön** veya **Buradan devam et**.

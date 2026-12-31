@@ -239,7 +239,7 @@ $('toggle').onclick=()=>void control(playing?'pause':'play')
 $('prev').onclick=()=>go(locate(lib.scenes,{...place,page:scene().start-1})!.start)
 $('next').onclick=()=>go(scene().end+1)
 document.onkeydown=e=>{
-  if(panel.open||document.querySelector('#viewer[open]')||e.target===page||e.target===scrub||e.ctrlKey||e.altKey)return
+  if(panel.open||document.querySelector('#viewer[open],#docShelf[open]')||e.target===page||e.target===scrub||e.ctrlKey||e.altKey)return
   if(e.key==='ArrowRight')go(place.page+1)
   if(e.key==='ArrowLeft')go(place.page-1)
 }
@@ -270,7 +270,7 @@ $('books').onclick=$('shelf').onclick=()=>{
     return row(b.title,'Sayfa '+(p+Number(localStorage.getItem('offset-'+b.id))),b.id===place.book,()=>go(p,b.id,true),picture(b.id))
   })
   $('library').replaceChildren(...entries)
-  openPanel('library','Kitaplık')
+  openPanel('library','Kitap seç')
   lucide.createIcons()
   $('library').querySelector('[aria-current]')?.scrollIntoView({block:'nearest'})
 }
@@ -473,16 +473,18 @@ function initDocuments(host:import('./reader.ts').ReaderHost){
     close(data:{id:string}):Promise<void>,reading(data:{open:boolean}):Promise<void>
   }
   const docs=(window as Window & {Capacitor?:{Plugins?:{Documents?:Documents}}}).Capacitor?.Plugins?.Documents
-  const input=$<HTMLInputElement>('documentFile'),viewer=$<HTMLDialogElement>('viewer')
+  const input=$<HTMLInputElement>('documentFile'),viewer=$<HTMLDialogElement>('viewer'),shelf=$<HTMLDialogElement>('docShelf')
   const url='/reader.js'
   let module:Promise<typeof import('./reader.ts')>|undefined
   let opening=0
   const report=(e:unknown)=>{
+    // Uyarı açık kitaplığın arkasında kalmasın.
+    if(shelf.open)shelf.close()
     const target=viewer.open?'docNotice':'error'
     $(target).hidden=false
     set(target,e instanceof Error?e.message:'Dosya açılamadı.')
   }
-  async function open(file:File,ticket=++opening){
+  function load(){
     if(!module){
       const sheet=document.createElement('link')
       sheet.rel='stylesheet';sheet.href='/reader.css'
@@ -490,11 +492,23 @@ function initDocuments(host:import('./reader.ts').ReaderHost){
       document.head.append(sheet)
       module=Promise.all([import(url),css]).then(([reader])=>reader).catch(e=>{module=undefined;sheet.remove();throw e})
     }
-    const reader=await module
+    return module
+  }
+  async function open(file:File,ticket=++opening){
+    const reader=await load()
     if(ticket!==opening)return
     if(panel.open)panel.close()
+    if(shelf.open)shelf.close()
     stopVoice()
     await reader.openDocument(file,host)
+  }
+  async function showShelf(){
+    const ticket=opening
+    const reader=await load()
+    // Yüklenirken başka bir belge istendiyse kitaplık onun önüne geçmez.
+    if(ticket!==opening||viewer.open)return
+    if(panel.open)panel.close()
+    reader.showShelf({choose,open:file=>open(file)})
   }
   async function receive(pick:boolean){
     if(!docs)return
@@ -517,6 +531,7 @@ function initDocuments(host:import('./reader.ts').ReaderHost){
   }
   const choose=()=>{if(mobile&&docs)void receive(true).catch(report);else input.click()}
   $('readerOpen').onclick=$('docOpen').onclick=choose
+  $('readerShelf').onclick=()=>void showShelf().catch(report)
   input.onchange=()=>{const f=input.files?.[0];input.value='';if(f)void open(f).catch(report)}
   window.addEventListener('keydown',e=>{
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='o'){e.preventDefault();choose()}
@@ -531,9 +546,10 @@ function initDocuments(host:import('./reader.ts').ReaderHost){
   if(mobile&&docs){
     const pending=()=>void receive(false).catch(report)
     window.addEventListener('kita-document',pending)
-    // Android geri tuşunu yalnız okuyucu açıkken devral; kapalıyken sistem davranışı sürer.
-    new MutationObserver(()=>void docs.reading({open:viewer.open})).observe(viewer,{attributeFilter:['open']})
-    window.addEventListener('kita-back',()=>void module?.then(reader=>reader.stepBack()))
+    // Android geri tuşunu yalnız okuyucu veya kitaplık açıkken devral; kapalıyken sistem davranışı sürer.
+    const claim=new MutationObserver(()=>void docs.reading({open:viewer.open||shelf.open}))
+    for(const node of [viewer,shelf])claim.observe(node,{attributeFilter:['open']})
+    window.addEventListener('kita-back',()=>void module?.then(reader=>{if(!reader.shelfBack())reader.stepBack()}))
     pending()
   }
 }

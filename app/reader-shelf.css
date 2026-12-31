@@ -1,0 +1,43 @@
+#docShelf{width:min(100%,680px);max-width:100%;height:min(100%,820px);max-height:100dvh;padding:0;overflow:hidden;background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+#docShelf[open]{display:flex;flex-direction:column}
+#docShelf .shelf-head,#docShelf #shelfTop,#docShelf #shelfFoot{flex:none;background:var(--panel)}
+#docShelf .shelf-head{display:flex;align-items:center;gap:6px;padding:8px 10px}
+#docShelf #shelfTitle{flex:1;min-width:0;margin:0;padding:0 6px;font-size:22px;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#docShelf button{min-width:44px;min-height:44px;color:var(--ink)}
+#docShelf #shelfTop{display:flex;flex-direction:column;gap:8px;padding:0 12px 8px;border-bottom:1px solid var(--line)}
+#docShelf :is(#shelfChoose,#shelfResume,#shelfReselect,#shelfFavorite,#shelfOfflineSave,#shelfOfflineDelete,#shelfRemove,#shelfListDelete,#shelfListCreate,#shelfConfirm,#shelfConfirmAll,#shelfCancel,#shelfClear){display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 14px;border:1px solid var(--line);background:var(--bg);font-size:14px}
+#docShelf :is(#shelfChoose,#shelfResume,#shelfReselect){background:var(--accent);border-color:var(--accent);color:var(--cta)}
+#docShelf .shelf-tabs{display:flex;gap:4px}
+#docShelf .shelf-tabs button{flex:1;min-width:0;padding:4px;font-size:14px;line-height:1.2;color:var(--muted)}
+#docShelf .shelf-tabs button[aria-pressed=true]{color:var(--gold);background:var(--bg);box-shadow:inset 0 -2px var(--gold)}
+#docShelf #shelfStatus{flex:none;margin:0;padding:8px 16px;font-size:14px;color:var(--gold)}
+#docShelf #shelfStatus:empty{padding:0}
+#docShelf #shelfBody{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px;padding:10px 12px}
+#docShelf #shelfBody>*{flex:none;min-width:0}
+#docShelf .shelf-items{list-style:none;margin:0;padding:0}
+#docShelf .shelf-item{display:flex;align-items:center;gap:2px;border-bottom:1px solid var(--line)}
+#docShelf :is(.shelf-go,.shelf-list){flex:1;min-width:0;display:flex;align-items:flex-start;justify-content:flex-start;gap:10px;padding:10px 4px;text-align:left}
+#docShelf :is(.shelf-go,.shelf-list) svg{margin-top:2px;color:var(--gold)}
+#docShelf :is(.shelf-go,.shelf-list)>span{display:block;flex:1;min-width:0}
+#docShelf bdi{overflow-wrap:anywhere}
+#docShelf :is(.shelf-go,.shelf-list) bdi{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font-weight:600}
+#docShelf small{display:block;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+#docShelf .shelf-star[aria-pressed=true],#docShelf #shelfFavorite[aria-pressed=true]{color:var(--gold)}
+#docShelf :is(.shelf-star,#shelfFavorite)[aria-pressed=true] svg{fill:currentColor}
+#docShelf .shelf-empty{padding:28px 8px;text-align:center}
+#docShelf .shelf-title{color:var(--ink);font-size:17px;font-weight:600}
+#docShelf #shelfListForm{display:flex;flex-wrap:wrap;gap:6px}
+#docShelf #shelfListName{flex:1 1 150px;min-width:0;min-height:44px;font-size:16px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
+#docShelf #shelfListCreate{flex:0 0 auto}
+#docShelf fieldset{margin:0;padding:8px 10px;min-width:0;border:1px solid var(--line);border-radius:10px}
+#docShelf legend{padding:0 4px;font-size:14px;color:var(--muted)}
+#docShelf label{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+#docShelf label input{flex:none}
+#docShelf label bdi{min-width:0}
+#docShelf .shelf-offline{display:flex;flex-direction:column;gap:8px;font-size:14px}
+#docShelf #shelfRemove,#docShelf #shelfListDelete,#docShelf .shelf-danger{color:var(--gold)}
+#docShelf #shelfFoot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:8px 12px;border-top:1px solid var(--line)}
+#docShelf #shelfFoot p{flex:1 1 200px;font-size:12px}
+#docShelf [hidden]{display:none!important}
+@media(max-width:700px),(max-height:560px){#docShelf{width:100%;height:100dvh;margin:0;border:0;border-radius:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}}
+@media(max-height:420px){#docShelf #shelfFoot p{display:none}}
