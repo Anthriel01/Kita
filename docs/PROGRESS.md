@@ -1,3 +1,3 @@
 # Kıta
 
-bring Kıta to Android with Spotify App Remote and music app links
+fix reading session recovery and add playback regression tests

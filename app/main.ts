@@ -95,7 +95,7 @@ function draw(){
   $('timerOnly').hidden=!seconds
   drawPace()
   set('title',b.title)
-  set('volume','Witcher  /  '+String(b.id).padStart(2,'0'))
+  set('volume','WITCHER  /  '+String(b.id).padStart(2,'0'))
   set('chapter',s.chapter.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()).replace(/ · [ivx]+$/i,m=>m.toUpperCase()).replace(/ Of /g,' of '))
   if($('shelf').dataset.book!==String(b.id)){
     $('shelf').replaceChildren(picture(b.id))
@@ -138,7 +138,7 @@ function sync(s:Snapshot){
     const idx=lib.music[scene().mood].tracks.findIndex(t=>t.uri===s.uri)
     if(idx>=0&&(different||track().uri!==s.uri)){choice=idx;draw()}
   }
-  remaining=s.remaining??seconds
+  if(s.state==='playing'||playing)remaining=s.remaining??seconds
   playing=s.uri===track().uri&&s.state==='playing'
   drawPace()
   if(s.error)set('error',s.error)

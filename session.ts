@@ -44,6 +44,13 @@ export function session(transport:ReturnType<typeof player>,lib:Library,save:(p:
     if(!active)return
     const s=await transport.status()
     const time=now()
+    // A suspended desktop must not count the entire sleep interval as reading time.
+    if(time-last>30000 || time<last){
+      cancel()
+      if(s.uri===seq.uri && s.state==='playing')await transport.pause()
+      state={state:'paused',uri:s.uri??null,error:'Uzun bir kesinti oldu. Sayfan korundu, devam etmek için oynat.'}
+      return
+    }
     const ended=expectedEnd>0 && time>=expectedEnd-100 && time-expectedEnd<3500 &&
       (s.state==='stopped'||(s.uri===seq.uri && s.duration>0 && (s.duration-s.position<400||s.position<1500)))
     if(!ended && (s.uri!==seq.uri || s.state!=='playing')){
