@@ -1,0 +1,792 @@
+[
+ {
+  "id": 1,
+  "title": "Son Dilek",
+  "file": "The Last Wish_ Introducing The - Andrzej Sapkowski.pdf",
+  "pages": 266,
+  "start": 6,
+  "end": 252,
+  "toc": [
+   [
+    1,
+    "1: THE VOICE OF REASON",
+    6
+   ],
+   [
+    2,
+    "THE WITCHER",
+    7
+   ],
+   [
+    1,
+    "2: THE VOICE OF REASON",
+    34
+   ],
+   [
+    2,
+    "A GRAIN OF TRUTH",
+    40
+   ],
+   [
+    1,
+    "3: THE VOICE OF REASON",
+    67
+   ],
+   [
+    2,
+    "THE LESSER EVIL",
+    71
+   ],
+   [
+    1,
+    "4: THE VOICE OF REASON",
+    105
+   ],
+   [
+    2,
+    "A QUESTION OF PRICE",
+    109
+   ],
+   [
+    1,
+    "5: THE VOICE OF REASON",
+    143
+   ],
+   [
+    2,
+    "THE EDGE OF THE WORLD",
+    149
+   ],
+   [
+    1,
+    "6: THE VOICE OF REASON",
+    187
+   ],
+   [
+    2,
+    "THE LAST WISH",
+    194
+   ],
+   [
+    1,
+    "7: THE VOICE OF REASON",
+    244
+   ]
+  ]
+ },
+ {
+  "id": 2,
+  "title": "Kader Kılıcı",
+  "file": "Sword of Destiny - Andrzej Sapkowski.pdf",
+  "pages": 370,
+  "start": 4,
+  "end": 345,
+  "toc": [
+   [
+    1,
+    "THE BOUNDS OF REASON",
+    4
+   ],
+   [
+    2,
+    "I",
+    4
+   ],
+   [
+    2,
+    "II",
+    9
+   ],
+   [
+    2,
+    "III",
+    17
+   ],
+   [
+    2,
+    "IV",
+    28
+   ],
+   [
+    2,
+    "V",
+    36
+   ],
+   [
+    2,
+    "VI",
+    39
+   ],
+   [
+    2,
+    "VII",
+    53
+   ],
+   [
+    2,
+    "VIII",
+    63
+   ],
+   [
+    1,
+    "A SHARD OF ICE",
+    79
+   ],
+   [
+    2,
+    "I",
+    79
+   ],
+   [
+    2,
+    "II",
+    81
+   ],
+   [
+    2,
+    "III",
+    87
+   ],
+   [
+    2,
+    "IV",
+    95
+   ],
+   [
+    2,
+    "V",
+    102
+   ],
+   [
+    2,
+    "VI",
+    108
+   ],
+   [
+    2,
+    "VII",
+    111
+   ],
+   [
+    2,
+    "VIII",
+    114
+   ],
+   [
+    2,
+    "IX",
+    116
+   ],
+   [
+    1,
+    "ETERNAL FLAME",
+    120
+   ],
+   [
+    2,
+    "I",
+    120
+   ],
+   [
+    2,
+    "II",
+    140
+   ],
+   [
+    2,
+    "III",
+    149
+   ],
+   [
+    2,
+    "IV",
+    157
+   ],
+   [
+    1,
+    "A LITTLE SACRIFICE",
+    168
+   ],
+   [
+    2,
+    "I",
+    168
+   ],
+   [
+    2,
+    "II",
+    172
+   ],
+   [
+    2,
+    "III",
+    177
+   ],
+   [
+    2,
+    "IV",
+    189
+   ],
+   [
+    2,
+    "V",
+    193
+   ],
+   [
+    2,
+    "VI",
+    202
+   ],
+   [
+    2,
+    "VII",
+    211
+   ],
+   [
+    2,
+    "VIII",
+    218
+   ],
+   [
+    2,
+    "IX",
+    224
+   ],
+   [
+    2,
+    "X",
+    227
+   ],
+   [
+    1,
+    "THE SWORD OF DESTINY",
+    229
+   ],
+   [
+    2,
+    "I",
+    229
+   ],
+   [
+    2,
+    "II",
+    237
+   ],
+   [
+    2,
+    "III",
+    247
+   ],
+   [
+    2,
+    "IV",
+    253
+   ],
+   [
+    2,
+    "V",
+    255
+   ],
+   [
+    2,
+    "VI",
+    265
+   ],
+   [
+    2,
+    "VII",
+    276
+   ],
+   [
+    2,
+    "VIII",
+    287
+   ],
+   [
+    1,
+    "SOMETHING MORE",
+    290
+   ],
+   [
+    2,
+    "I",
+    290
+   ],
+   [
+    2,
+    "II",
+    297
+   ],
+   [
+    2,
+    "III",
+    298
+   ],
+   [
+    2,
+    "IV",
+    308
+   ],
+   [
+    2,
+    "V",
+    321
+   ],
+   [
+    2,
+    "VI",
+    327
+   ],
+   [
+    2,
+    "VII",
+    330
+   ],
+   [
+    2,
+    "VIII",
+    335
+   ],
+   [
+    2,
+    "IX",
+    343
+   ]
+  ]
+ },
+ {
+  "id": 3,
+  "title": "Elflerin Kanı",
+  "file": "Blood of Elves - Andrzej Sapkowski.pdf",
+  "pages": 274,
+  "start": 5,
+  "end": 272,
+  "toc": [
+   [
+    1,
+    "CHAPTER ONE",
+    5
+   ],
+   [
+    1,
+    "CHAPTER TWO",
+    40
+   ],
+   [
+    1,
+    "CHAPTER THREE",
+    69
+   ],
+   [
+    1,
+    "CHAPTER FOUR",
+    99
+   ],
+   [
+    1,
+    "CHAPTER FIVE",
+    145
+   ],
+   [
+    1,
+    "CHAPTER SIX",
+    184
+   ],
+   [
+    1,
+    "CHAPTER SEVEN",
+    226
+   ]
+  ]
+ },
+ {
+  "id": 4,
+  "title": "Nefret Çağı",
+  "file": "Time of Contempt - Sapkowski, Andrzej.pdf",
+  "pages": 298,
+  "start": 4,
+  "end": 294,
+  "toc": [
+   [
+    1,
+    "Chapter One",
+    4
+   ],
+   [
+    1,
+    "Chapter Two",
+    44
+   ],
+   [
+    1,
+    "Chapter Three",
+    95
+   ],
+   [
+    1,
+    "Chapter Four",
+    136
+   ],
+   [
+    1,
+    "Chapter Five",
+    178
+   ],
+   [
+    1,
+    "Chapter Six",
+    226
+   ],
+   [
+    1,
+    "Chapter Seven",
+    255
+   ]
+  ]
+ },
+ {
+  "id": 5,
+  "title": "Ateşle İmtihan",
+  "file": "Baptism of Fire - Andrzej Sapkowski.pdf",
+  "pages": 294,
+  "start": 4,
+  "end": 292,
+  "toc": [
+   [
+    1,
+    "Chapter One",
+    4
+   ],
+   [
+    1,
+    "Chapter Two",
+    43
+   ],
+   [
+    1,
+    "Chapter Three",
+    92
+   ],
+   [
+    1,
+    "Chapter Four",
+    124
+   ],
+   [
+    1,
+    "Chapter Five",
+    157
+   ],
+   [
+    1,
+    "Chapter Six",
+    200
+   ],
+   [
+    1,
+    "Chapter Seven",
+    241
+   ]
+  ]
+ },
+ {
+  "id": 6,
+  "title": "Kırlangıç Kulesi",
+  "file": "The Tower of the Swallow - Andrzej Sapkowski.pdf",
+  "pages": 382,
+  "start": 5,
+  "end": 380,
+  "toc": [
+   [
+    1,
+    "Chapter One",
+    5
+   ],
+   [
+    1,
+    "Chapter Two",
+    30
+   ],
+   [
+    1,
+    "Chapter Three",
+    67
+   ],
+   [
+    1,
+    "Chapter Four",
+    101
+   ],
+   [
+    1,
+    "Chapter Five",
+    143
+   ],
+   [
+    1,
+    "Chapter Six",
+    173
+   ],
+   [
+    1,
+    "Chapter Seven",
+    203
+   ],
+   [
+    1,
+    "Chapter Eight",
+    237
+   ],
+   [
+    1,
+    "Chapter Nine",
+    266
+   ],
+   [
+    1,
+    "Chapter Ten",
+    308
+   ],
+   [
+    1,
+    "Chapter Eleven",
+    347
+   ]
+  ]
+ },
+ {
+  "id": 7,
+  "title": "Gölün Hanımı",
+  "file": "The Lady of the Lake - Andrzej Sapkowski.pdf",
+  "pages": 531,
+  "start": 7,
+  "end": 512,
+  "toc": [
+   [
+    1,
+    "CHAPTER ONE",
+    7
+   ],
+   [
+    1,
+    "CHAPTER TWO",
+    17
+   ],
+   [
+    1,
+    "CHAPTER THREE",
+    58
+   ],
+   [
+    1,
+    "CHAPTER FOUR",
+    108
+   ],
+   [
+    1,
+    "CHAPTER FIVE",
+    149
+   ],
+   [
+    1,
+    "CHAPTER SIX",
+    201
+   ],
+   [
+    1,
+    "CHAPTER SEVEN",
+    235
+   ],
+   [
+    1,
+    "CHAPTER EIGHT",
+    276
+   ],
+   [
+    1,
+    "CHAPTER NINE",
+    327
+   ],
+   [
+    1,
+    "CHAPTER TEN",
+    390
+   ],
+   [
+    1,
+    "CHAPTER ELEVEN",
+    440
+   ],
+   [
+    1,
+    "CHAPTER TWELVE",
+    477
+   ]
+  ]
+ },
+ {
+  "id": 8,
+  "title": "Fırtına Mevsimi",
+  "file": "Season of Storms - Andrzej Sapkowski.pdf",
+  "pages": 324,
+  "start": 9,
+  "end": 322,
+  "toc": [
+   [
+    1,
+    "CHAPTER ONE",
+    9
+   ],
+   [
+    1,
+    "INTERLUDE",
+    14
+   ],
+   [
+    1,
+    "CHAPTER TWO",
+    20
+   ],
+   [
+    1,
+    "CHAPTER THREE",
+    28
+   ],
+   [
+    1,
+    "CHAPTER FOUR",
+    33
+   ],
+   [
+    1,
+    "CHAPTER FIVE",
+    45
+   ],
+   [
+    1,
+    "CHAPTER SIX",
+    53
+   ],
+   [
+    1,
+    "CHAPTER SEVEN",
+    61
+   ],
+   [
+    1,
+    "CHAPTER EIGHT",
+    76
+   ],
+   [
+    1,
+    "INTERLUDE",
+    97
+   ],
+   [
+    1,
+    "INTERLUDE",
+    102
+   ],
+   [
+    1,
+    "INTERLUDE",
+    104
+   ],
+   [
+    1,
+    "CHAPTER NINE",
+    107
+   ],
+   [
+    1,
+    "CHAPTER TEN",
+    124
+   ],
+   [
+    1,
+    "CHAPTER ELEVEN",
+    137
+   ],
+   [
+    1,
+    "INTERLUDE",
+    152
+   ],
+   [
+    1,
+    "CHAPTER TWELVE",
+    157
+   ],
+   [
+    1,
+    "CHAPTER THIRTEEN",
+    168
+   ],
+   [
+    1,
+    "CHAPTER FOURTEEN",
+    183
+   ],
+   [
+    1,
+    "INTERLUDE",
+    197
+   ],
+   [
+    1,
+    "CHAPTER FIFTEEN",
+    201
+   ],
+   [
+    1,
+    "INTERLUDE",
+    214
+   ],
+   [
+    1,
+    "INTERLUDE",
+    221
+   ],
+   [
+    1,
+    "CHAPTER SIXTEEN",
+    224
+   ],
+   [
+    1,
+    "INTERLUDE",
+    235
+   ],
+   [
+    1,
+    "CHAPTER SEVENTEEN",
+    238
+   ],
+   [
+    1,
+    "CHAPTER EIGHTEEN",
+    259
+   ],
+   [
+    1,
+    "CHAPTER NINETEEN",
+    287
+   ],
+   [
+    1,
+    "INTERLUDE",
+    296
+   ],
+   [
+    1,
+    "CHAPTER TWENTY",
+    301
+   ],
+   [
+    1,
+    "EPILOGUE",
+    316
+   ]
+  ]
+ }
+]
