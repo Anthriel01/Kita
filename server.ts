@@ -1,22 +1,24 @@
 import {createServer} from 'node:http'
-import {readFileSync,writeFileSync,mkdirSync,existsSync} from 'node:fs'
+import {readdirSync,readFileSync,writeFileSync,mkdirSync,existsSync} from 'node:fs'
 import {stripTypeScriptTypes} from 'node:module'
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {pathToFileURL} from 'node:url'
 import {selectTrack,type Library,type Place} from './app/core.ts'
 import {narrate} from './voice.ts'
+import {session} from './session.ts'
 import {player} from './player.ts'
 import {evidence} from './tools/find.ts'
 
 const read=(name:string)=>readFileSync(name,'utf8')
 const lib:Library={books:JSON.parse(read('assets/books.json')),music:JSON.parse(read('assets/music.json')),scenes:JSON.parse(read('assets/scenes.json'))}
 const files:Record<string,string>={
- '/':'app/index.html','/style.css':'app/style.css','/main.ts':'app/main.ts','/core.ts':'app/core.ts',
+ '/':'app/index.html','/style.css':'app/style.css','/main.ts':'app/main.ts','/core.ts':'app/core.ts','/sequence.ts':'app/sequence.ts','/platform.ts':'app/platform.ts','/themes.css':'app/themes.css',
  '/icons.js':'node_modules/lucide/dist/umd/lucide.min.js','/playlist.tsv':'referans/playlist.tsv'
 }
 for(const b of lib.books)files['/cover/'+b.id]='assets/covers/'+b.id+'.jpg'
-const types:Record<string,string>={html:'text/html',css:'text/css',js:'text/javascript',ts:'text/javascript',jpg:'image/jpeg',tsv:'text/tab-separated-values'}
+for(const name of readdirSync('assets/theme'))files['/theme/'+name]='assets/theme/'+name
+const types:Record<string,string>={html:'text/html',css:'text/css',js:'text/javascript',ts:'text/javascript',png:'image/png',jpg:'image/jpeg',tsv:'text/tab-separated-values'}
 const locationFile='.private/place.json'
 function saved(){
   try {
@@ -28,8 +30,12 @@ function saved(){
 export async function ask(place:Place,question:string):Promise<{answer:string,pages:number[]}>{throw Error("Sohbet kapalı.")}
 
 export function makeServer(transport=player(),file=locationFile,answer=ask){
-  let queue:Promise<unknown>=Promise.resolve(),asking=false,speaking=false
-  return createServer(async(req,res)=>{
+  let asking=false,speaking=false
+  const reading=session(transport,lib,p=>{
+    mkdirSync('.private',{recursive:true})
+    writeFileSync(file,JSON.stringify(p))
+  })
+  const server=createServer(async(req,res)=>{
     const address=req.socket.localAddress+':'+req.socket.localPort
     const path=req.url??''
     const json=(body:unknown,status=200)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(body))}
@@ -42,8 +48,7 @@ export function makeServer(transport=player(),file=locationFile,answer=ask){
       if(req.method==='GET'){
         if(path==='/library')return json({...lib,place:file===locationFile?saved():{book:1,page:6}})
         if(path==='/status'){
-          const {state,uri}=await transport.status()
-          return json({state,uri})
+          return json(await reading.status())
         }
         if(!Object.hasOwn(files,path) || !existsSync(files[path]))return json({},404)
         const name=files[path],ext=name.split('.').pop()!
@@ -54,8 +59,8 @@ export function makeServer(transport=player(),file=locationFile,answer=ask){
       if(req.method!=='POST'||req.headers.origin!=='http://'+address||req.headers['content-type']!=='application/json')return json({},403)
       let raw=''
       req.setEncoding('utf8')
-      for await(const chunk of req){raw+=chunk;if(raw.length>4096)return json({},413)}
-      const {book,page,choice,question}=JSON.parse(raw)
+      for await(const chunk of req){raw+=chunk;if(raw.length>12000)return json({},413)}
+      const {book,page,choice,question,seconds=0,prefs={}}=JSON.parse(raw)
       const place={book,page}
       if(!Number.isInteger(book)||!Number.isInteger(page))return json({},400)
       const track=selectTrack(lib,place,choice)
@@ -76,18 +81,16 @@ export function makeServer(transport=player(),file=locationFile,answer=ask){
         try{return json(await answer(place,question))}finally{asking=false}
       }
       if(!['/play','/pause','/place'].includes(path))return json({},404)
-      mkdirSync('.private',{recursive:true})
-      writeFileSync(file,JSON.stringify(place))
-      if(path==='/place')return json(place)
-      const action=()=>path==='/pause'?transport.pause():transport.play(track)
-      queue=queue.then(action,action)
-      return json(await queue)
+      if(!prefs||typeof prefs!=='object'||Array.isArray(prefs))return json({},400)
+      return json(await reading.action(path,place,track.uri,seconds,prefs))
     }catch(e){
       const message=e instanceof Error?e.message:''
       if(/^(Bu sayfa|Geçersiz|Parça adresi)/.test(message)|| e instanceof SyntaxError)return json({error:'Kitap, sayfa veya parça geçersiz.'},400)
       return json({error:path==='/ask'?'Sohbet yanıtlayamadı. PDF dizinini ve Sohbet oturumunu kontrol et.':message.startsWith('Spotifast parçayı')?message:'Spotifast’a bağlanılamadı. Uygulamayı açıp tekrar dene.'},503)
     }
   })
+  server.on('close',reading.stop)
+  return server
 }
 if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url){
   const port=43127

@@ -1,15 +1,17 @@
 <!doctype html>
 <html lang="tr">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#101715"><title>Kıta · Okuma müziği</title>
-<link rel="stylesheet" href="/style.css"><script src="/icons.js" defer></script>
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/themes.css"><script src="/icons.js" defer></script>
 <script type="module" src="/main.ts"></script></head>
 <body>
 <main>
-<header><span class="brand"><i data-lucide="book-open"></i>Kıta</span>
+<div class="landscape" aria-hidden="true"></div>
+<header><span class="brand"><img class="wolf" src="/theme/wolf.png" alt=""><i data-lucide="book-open"></i>Kıta</span>
 <div class="tools"><button class="plain" id="read" aria-label="Sayfayı seslendir" aria-pressed="false"><i data-lucide="audio-lines"></i><span id="voice-label">Seslendir</span></button>
-<button id="ask" class="plain"><i data-lucide="messages-square"></i>Okuma sohbeti</button></div></header>
+<button id="ask" class="plain"><i data-lucide="messages-square"></i>Okuma sohbeti</button>
+<button id="options" aria-label="Ayarlar"><i data-lucide="settings-2"></i></button></div></header>
 <section class="reader">
 <button class="cover" id="shelf" aria-label="Kitaplığı aç"><img id="cover" alt=""></button>
 <div class="details">
@@ -17,7 +19,7 @@
 <button id="books" aria-label="Kitap değiştir"><span id="title"></span><i data-lucide="chevron-down"></i></button>
 <p id="chapter"></p>
 <form id="jump">
-<label for="page">PDF sayfası</label>
+<label for="page">Sayfa</label>
 <div class="stepper">
 <button type="button" id="back" aria-label="Önceki sayfa"><i data-lucide="minus"></i></button>
 <input id="page" type="number" inputmode="numeric" required aria-label="PDF sayfası">
@@ -29,6 +31,7 @@
 <div class="ends"><span id="position"></span><span id="percent"></span></div>
 </div>
 </section>
+<div class="blades" aria-hidden="true"><img src="/theme/steel.png" alt=""><img id="rune" alt="" src="/theme/quen.png"><img src="/theme/silver.png" alt=""></div>
 <section class="player">
 <div class="song">
 <div class="eyebrow" id="mood"></div>
@@ -40,6 +43,12 @@
 <button id="next" title="Sonraki sahne" aria-label="Sonraki sahne"><i data-lucide="skip-forward"></i></button>
 </div>
 </section>
+<div class="quick">
+<button class="plain" id="pace"><i data-lucide="timer"></i><span id="paceText">Elle ilerle</span></button>
+<button class="plain" id="another"><i data-lucide="shuffle"></i>Başka parça</button>
+<button class="plain" id="source"><i data-lucide="headphones"></i><span id="provider">Spotifast</span></button>
+</div>
+<div id="external" hidden><button id="copyTrack" class="plain">Parça adını kopyala</button><button id="timerOnly" class="plain">Sayacı başlat</button></div>
 <footer>
 <button class="plain" id="list"><i data-lucide="list-music"></i>Çalma listesi</button>
 <span id="connection" role="status">Spotifast</span>
@@ -49,6 +58,24 @@
 <dialog id="panel" aria-labelledby="heading">
 <div class="bar"><h2 id="heading"></h2><button id="close" aria-label="Kapat"><i data-lucide="x"></i></button></div>
 <div id="library" hidden></div>
+<div id="settings" hidden>
+<label for="service" class="setting">Müzik kaynağı</label>
+<select id="service"><option value="spotify">Spotify · App Remote</option><option value="link">Spotify · Bağlantı</option><option value="youtube">YouTube Music</option><option value="myt">MYT Müzik</option></select>
+<p id="sourceNote" class="note"></p>
+<details id="remote"><summary>Spotify bağlantısı</summary>
+<p id="linked" class="note"></p><p class="note">Spotify Developer Dashboard → Android. Standart uygulama kaydına bu bilgileri ekle.</p>
+<div id="credentials"></div>
+<div class="actions"><button id="setup">Client ID ekle</button><button id="forget">Kimliği unut</button></div>
+<p class="note">Yalnızca Client ID. Client Secret veya parola girme. Kimlik bu telefonda şifreli saklanır.</p>
+</details>
+<label class="setting" for="auto">Otomatik sayfa <input type="checkbox" id="auto"></label>
+<div id="speed"><label for="seconds">Sayfa başına saniye</label> <input type="number" id="seconds" min="30" max="600" step="1" inputmode="numeric" value="90"></div>
+<p class="note">Hız müziğin temposunu değiştirmez. Parça bittiğinde aynı atmosferde devam eder. Sahne, sayfayla birlikte değişir.</p>
+<label class="setting" for="offset">Basılı sayfa farkı <input type="number" id="offset" min="-500" max="500" value="0"></label>
+<p class="note" id="offsetHelp"></p>
+<div class="setting">Tema <label class="small"><input id="perBook" type="checkbox"> Bu kitaba özel</label></div>
+<div id="themes"></div><button id="apply">Kaydet</button>
+</div>
 <div id="playlist" hidden>
 <div class="tabs"><button id="flow">Kitap sırası</button><button id="swap">Bu sahne için</button></div>
 <div id="rows"></div>

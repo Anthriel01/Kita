@@ -33,3 +33,12 @@ assets/covers/
 *.backup
 *.orig
 *.cache
+
+*.apk
+*.aab
+*.keystore
+*.jks
+*.aar
+*.p12
+*.pfx
+*.kotlin/

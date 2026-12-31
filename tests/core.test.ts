@@ -37,7 +37,7 @@ test('reading context never passes selected page',{skip:!existsSync('.private/1.
   }
   assert(!evidence({book:1,page:7},'Ostrit').sources.includes('[PDF 8]'))
 })
-test('transport keeps repeating within a scene and leaves unrelated playback alone',async()=>{
+test('transport disables single-track repetition during a scene and leaves unrelated playback alone',async()=>{
   const t=selectTrack(lib,{book:1,page:6})
   let title='',playing=false,repeat='context'
   const calls:string[]=[]

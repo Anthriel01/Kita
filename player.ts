@@ -25,7 +25,7 @@ export function player(run=cli, delay=()=>new Promise(r=>setTimeout(r,350))){
     const state=await status()
     if(state.uri){
       if(state.state==='playing')await run('pause')
-      if(oldRepeat && state.repeat==='track') await run('repeat',oldRepeat)
+      if(oldRepeat && state.repeat==='off') await run('repeat',oldRepeat)
     }
     oldRepeat=undefined
     return status()
@@ -41,9 +41,9 @@ export function player(run=cli, delay=()=>new Promise(r=>setTimeout(r,350))){
       const s=await read()
       if(matches(s,t) && s.state==='playing'){
         current=t
-        if(s.repeat!=='track'){
-          if(['off','context'].includes(before.repeat)) oldRepeat??=before.repeat
-          await run('repeat','track')
+        if(s.repeat!=='off'){
+          if(['track','context'].includes(before.repeat)) oldRepeat??=before.repeat
+          await run('repeat','off')
         }
         return {...s,uri:t.uri}
       }
