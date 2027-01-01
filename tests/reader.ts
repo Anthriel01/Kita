@@ -10,6 +10,7 @@ import {chromium,type Browser,type Page} from 'playwright-core'
 import type {Music,Track} from '../app/core.ts'
 import {player} from '../player.ts'
 import {makeServer} from '../server.ts'
+import {spreadPdf} from './fixtures/spread-pdf.ts'
 
 const TIMEOUT=8000
 // Belge metinlerinde ve adlarında geçer. Hiçbir ağ isteğinde görünmemeli.
@@ -118,9 +119,9 @@ const hostile=`
 // ---------------------------------------------------------------- Yardımcılar
 
 /** Yeni oturumda sayfa açar. Her test sonunda hata, dış istek ve içerik sızıntısı denetlenir. */
-function scenario(name:string,run:(page:Page)=>Promise<void>,viewport={width:900,height:760}){
+function scenario(name:string,run:(page:Page)=>Promise<void>,viewport={width:900,height:760},touch=false){
   test(name,async()=>{
-    const context=await browser!.newContext({viewport,reducedMotion:'reduce'})
+    const context=await browser!.newContext({viewport,reducedMotion:'reduce',hasTouch:touch,isMobile:touch})
     context.setDefaultTimeout(TIMEOUT)
     const problems:string[]=[]
     const outside=(address:URL)=>/^(https?|wss?):$/.test(address.protocol)&&address.origin!==url
@@ -763,7 +764,7 @@ scenario('Aynı sayfadaki sonuç, açık aramayla dönüş ve unutma gerçek kon
   await page.click('#docForget')
   await at(page,1)
   await page.click('#docFind')
-  assert.match(await status(page),/Yalnızca 1\. sayfa/)
+  assert.match(await status(page),/^1\. sayfada yalnızca okuduğun/)
   assert.equal(await record(page),null)
 })
 
@@ -824,8 +825,8 @@ scenario('Büyük belge araması durdurulur, yeni sorgu ve yeni dosya eski taram
   await shows(page,'tek sayfalık belge')
   await page.click('#docFind')
   await page.waitForTimeout(300)
-  assert.equal(await page.locator('#docScan').isVisible(),false,'tek sayfada belge araması gösterildi')
-  assert.deepEqual(await results(page),[])
+  assert.deepEqual(await results(page),[],'eski belgenin sonuçları kaldı')
+  assert.doesNotMatch(await status(page),/250/)
 })
 
 scenario('Sonuç sayısı sınırlanır ve kalan sayfalar taranmadığı söylenir',async page=>{
@@ -1985,3 +1986,373 @@ scenario('PDF metninde yinelenen sözcüğün vurgusu doğru yerde kalır; arama
   await shows(page,'sazlik')
   assert.deepEqual(await offsets(page),[second])
 })
+
+// ---------------------------------------------------------------- Uzun sayfada okuma sınırı
+
+/** Numaralı satırlardan oluşan tek parçalık uzun metin; `extra` istenen satırlara sözcük ekler. */
+const numbered=(extra:(i:number)=>string=()=>'',count=300)=>
+  Array.from({length:count},(_,i)=>('satır '+i+'. '+extra(i)).trimEnd()).join('\n')+'\n'+SECRET
+const marked=(words:Record<number,string>)=>numbered(i=>words[i]??'')
+/** Verilen metnin alt kenarı ile okuma alanının alt kenarı arasındaki fark. Artı: görünüm altında. */
+const below=(page:Page,needle:string)=>page.locator('#docPage').evaluate((root,text)=>{
+  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT)
+  while(walker.nextNode()){
+    const at=walker.currentNode.textContent!.indexOf(text)
+    if(at<0)continue
+    const range=document.createRange()
+    range.setStart(walker.currentNode,at)
+    range.setEnd(walker.currentNode,at+text.length)
+    return range.getBoundingClientRect().bottom-document.getElementById('docScroll')!.getBoundingClientRect().bottom
+  }
+  return NaN
+},needle)
+/** Okuma alanında tamamı görünen son numaralı satır. */
+async function lastLine(page:Page){
+  let last=0
+  while(await below(page,'satır '+(last+1)+'.')<=0)last++
+  assert(last>3&&last<250,'sınır ölçülemedi: '+last)
+  return last
+}
+const scrollTo=async(page:Page,top:number)=>{
+  await page.locator('#docScroll').evaluate((node,y)=>{node.scrollTop=y},top)
+  await page.waitForTimeout(300) // Kaydırma kaydı gecikmeli yazılır.
+}
+const marks=(page:Page)=>page.locator('#docPage mark').count()
+const closeFind=async(page:Page)=>{await page.click('#docFind');await page.waitForSelector('#docFinder',{state:'hidden'})}
+
+scenario('Uzun metinde arama ve vurgu ekranda görülen yerde biter, tüm belge yalnızca seçilince',async page=>{
+  await open(page,save('uzun.txt',marked({2:'erkenkelime',250:'ilerikelime'})))
+  await shows(page,'satır 299.')
+  await page.click('#docFind')
+  await page.fill('#docQuery','ilerikelime')
+  assert.equal(await marks(page),0,'okunmamış eşleşme vurgulandı')
+  assert.equal(await page.textContent('#docMatches'),'0')
+  await page.press('#docQuery','Enter')
+  assert.equal(await scrolled(page),0)
+  await search(page,'ilerikelime')
+  assert.deepEqual(await results(page),[])
+  assert.match(await status(page),/Eşleşme yok.*okuduğun yere kadar/)
+  await search(page,'erkenkelime')
+  assert.deepEqual(await results(page),['Sayfa 1'])
+  await search(page,'ilerikelime','all')
+  assert.deepEqual(await results(page),['Sayfa 1'])
+  assert.match(await page.locator('#docResults button').innerText(),/okumadığın kısım/)
+  // Bilinçli tam aramada açık sayfadaki eşleşmeye de gidilir; kalınan yer ilerlemez.
+  await page.fill('#docQuery','ilerikelime')
+  await page.waitForFunction(()=>document.getElementById('docScroll')!.scrollTop>500)
+  await page.waitForTimeout(300)
+  assert.equal((await record(page))?.scroll??0,0)
+  // Kapsam geri alınınca vurgu ve görünüm okunan yere döner.
+  await page.selectOption('#docScope','read')
+  assert.equal(await marks(page),0)
+  assert.equal(await scrolled(page),0)
+})
+
+scenario('Eşleşme gezintisi okunmamış satırı açmaz; arama kapanınca okunan yer durur',async page=>{
+  await open(page,save('gezinti.txt',numbered(i=>i%4?'':'ortak')))
+  await shows(page,'satır 299.')
+  await scrollTo(page,1500)
+  const last=await lastLine(page),place=await record(page)
+  await page.click('#docFind')
+  await page.fill('#docQuery','ortak')
+  const count=await marks(page)
+  assert.equal(count,Math.floor(last/4)+1,'vurgu sayısı görülen satırlarla uyuşmuyor')
+  for(let i=0;i<=count;i++){
+    await page.press('#docQuery','Enter')
+    assert(await below(page,'satır '+(last+1)+'.')>0,'gezinti okunmamış satırı açtı')
+  }
+  // Son eşleşmeye gidilmişken paneli kapatmak da görünümü ilerletmez.
+  await page.fill('#docQuery','ortak')
+  for(let i=1;i<count;i++)await page.press('#docQuery','Enter')
+  await closeFind(page)
+  assert(await below(page,'satır '+(last+1)+'.')>0,'panel kapanınca okunmamış satır açıldı')
+  await page.waitForTimeout(300)
+  assert(Math.abs((await record(page)).scroll-place.scroll)<.002,'arama kalınan yeri değiştirdi')
+},{width:320,height:640})
+
+scenario('Aynı sayfada önizleme ve geri dönüp arama sınırı genişletmez; okudukça genişler',async page=>{
+  await open(page,save('onizleme.txt',marked({2:'erkenkelime',250:'ilerikelime'})))
+  await shows(page,'satır 299.')
+  await scrollTo(page,600)
+  await search(page,'erkenkelime')
+  await result(page,1)
+  await page.waitForSelector('#docHome:not([hidden])')
+  await scrollTo(page,100000)
+  await page.click('#docHits')
+  await search(page,'ilerikelime')
+  assert.deepEqual(await results(page),[],'önizlemede görülen yer okuma sınırı oldu')
+  assert.equal(await marks(page),0)
+  await page.click('#docHome')
+  await page.waitForFunction(()=>Math.abs(document.getElementById('docScroll')!.scrollTop-600)<3)
+  await search(page,'ilerikelime')
+  assert.deepEqual(await results(page),[])
+  assert.equal(await marks(page),0)
+  await closeFind(page)
+  await scrollTo(page,100000)
+  await search(page,'ilerikelime')
+  assert.deepEqual(await results(page),['Sayfa 1'])
+  // Geri kaydırınca sınır da geri gelir.
+  await closeFind(page)
+  await scrollTo(page,0)
+  await page.click('#docFind')
+  assert.deepEqual(await results(page),[],'sınır dışında kalan sonuç durdu')
+})
+
+scenario('Bölümlü belgede önceki bölümler tam, okunan bölüm görülen yere kadar aranır',async page=>{
+  const chapter=(name:string,first:string,last:string)=>xhtml(`<p>${SECRET} ${first}</p>`+
+    Array.from({length:80},(_,i)=>`<p>${name} satırı ${i}</p>`).join('')+`<p>${last}</p>`)
+  await open(page,save('bolum.epub',pack(epubParts([chapter('Bir','birbasi','birsonu'),chapter('İki','ikibasi','ikisonu')]))))
+  await shows(page,'Bir satırı')
+  await jump(page,2);await shows(page,'İki satırı')
+  for(const [term,expected] of [['birsonu',['Sayfa 1']],['ikibasi',['Sayfa 2']],['ikisonu',[]]] as const){
+    await search(page,term)
+    assert.deepEqual(await results(page),expected,term)
+  }
+  // Önceki sayfaya gerçekten dönmek okuma yerini, dolayısıyla sınırı geri alır.
+  await closeFind(page)
+  await jump(page,1);await shows(page,'Bir satırı')
+  await search(page,'birsonu')
+  assert.deepEqual(await results(page),[])
+  await search(page,'birbasi')
+  assert.deepEqual(await results(page),['Sayfa 1'])
+})
+
+scenario('320 pikselde tek sayfalık Markdown görülen son satıra kadar aranır',async page=>{
+  const body=Array.from({length:200},(_,i)=>`satır ${i}. q${i}z`).join('\n\n')
+  await open(page,save('dar.md',body+'\n\n'+SECRET))
+  await shows(page,'satır 199.')
+  await scrollTo(page,900)
+  const last=await lastLine(page)
+  // Başka bir panel açıkken aramaya geçmek görülen yeri daraltmaz.
+  await marksPanel(page)
+  await search(page,'q'+last+'z')
+  assert.equal(await page.locator('#docScan').isVisible(),true)
+  assert.deepEqual(await results(page),['Sayfa 1'],'görülen son satır aranmadı')
+  await search(page,'q'+(last+1)+'z')
+  assert.deepEqual(await results(page),[],'görünümün altındaki satır arandı')
+  assert.equal(await marks(page),0)
+  await search(page,'q'+(last+1)+'z','all')
+  assert.deepEqual(await results(page),['Sayfa 1'])
+},{width:320,height:640})
+
+// ---------------------------------------------------------------- PDF sayfa düzeni
+
+const halves=(page:Page,n:number)=>page.waitForFunction(count=>
+  document.querySelectorAll('#docPage canvas').length===count&&document.querySelectorAll('#docPage [data-half]').length===(count>1?count:0),n)
+async function layoutMenu(page:Page){
+  await fileMenu(page)
+  if(!await page.locator('#pdfViewSplit').isVisible())await page.click('#pdfView>summary')
+}
+const savedViews=(page:Page)=>page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('pdfview-v1-')))
+const boxes=(page:Page)=>page.locator('#docPage canvas').evaluateAll(list=>list.map(c=>{
+  const r=c.getBoundingClientRect()
+  return {top:r.top,bottom:r.bottom,width:r.width,pixels:(c as HTMLCanvasElement).width}
+}))
+
+scenario('Sayfa düzeni iki sayfalık taramayı alt alta böler, hatırlar ve sıfırlar',async page=>{
+  const file=save('tarama.pdf',spreadPdf(4))
+  await open(page,file)
+  await drawn(page)
+  await jump(page,2)
+  await drawn(page)
+  const [whole]=await boxes(page)
+  await layoutMenu(page)
+  await page.check('#pdfViewSplit')
+  await halves(page,2)
+  await at(page,2)
+  assert.equal(await page.locator('#docMenu').isVisible(),true,'ayar sırasında menü kapandı')
+  const [left,right]=await boxes(page)
+  assert(right.top>=left.bottom,'yarılar alt alta değil')
+  assert(Math.abs(left.width-whole.width)<2,'yarı tam genişlikte değil')
+  assert(left.pixels>=whole.pixels*.9,'bölünen sayfa düşük çözünürlükle çizildi')
+  await page.fill('#pdfViewLeft','10')
+  // Soldan kırpınca kalan yarı aynı genişliğe büyür, yani uzar.
+  await page.waitForFunction(old=>(document.querySelector('#docPage canvas')?.getBoundingClientRect().height??0)>old+1,left.bottom-left.top)
+  await halves(page,2)
+  assert.equal((await savedViews(page)).length,1)
+  await start(page)
+  await open(page,file)
+  await at(page,2)
+  await halves(page,2)
+  await layoutMenu(page)
+  assert.equal(await page.inputValue('#pdfViewLeft'),'10')
+  await page.click('#pdfViewReset')
+  await halves(page,1)
+  assert.deepEqual(await savedViews(page),[])
+  assert.equal(await page.locator('#docPage .pdf-view-page').count(),0)
+  // Metin görünümünde ve PDF olmayan belgede bölüm görünmez.
+  await page.check('#pdfText')
+  await shows(page,'Sol yaprak 2')
+  await fileMenu(page)
+  assert.equal(await page.locator('#pdfView').isVisible(),false)
+  await open(page,save('duz-metin.txt','düz metin'))
+  await shows(page,'düz metin')
+  await fileMenu(page)
+  assert.equal(await page.locator('#pdfView').isVisible(),false)
+})
+
+scenario('Düzen değişimi göz atmayı, konumu ve müziği bozmaz; unutmak düzeni siler',async page=>{
+  await page.click('#toggle')
+  await page.waitForFunction(()=>document.querySelector('#connection')?.textContent?.includes('Çalıyor'))
+  await open(page,save('goz.pdf',spreadPdf(12)))
+  await drawn(page)
+  await marksPanel(page)
+  await page.click('#docMarks .mark-toggle')
+  await fileMenu(page)
+  await page.check('#docLink')
+  await jump(page,9);await drawn(page)
+  await page.waitForFunction(()=>document.querySelector<HTMLInputElement>('#page')!.value==='9')
+  const song=await page.textContent('#track')
+  commands=[]
+  await marksPanel(page)
+  await page.locator('#docMarks .mark-go').click()
+  await at(page,1);await drawn(page)
+  await layoutMenu(page)
+  await page.check('#pdfViewSplit')
+  await halves(page,2)
+  await at(page,1)
+  assert.match(await page.textContent('#docPreview')??'',/kaldığın yer: sayfa 9/)
+  assert.equal((await record(page)).index,8)
+  assert.equal(await page.inputValue('#page'),'9')
+  assert.equal(await page.textContent('#track'),song)
+  assert.deepEqual(commands,[])
+  await page.click('#docHome')
+  await at(page,9);await halves(page,2)
+  assert.equal(await page.inputValue('#page'),'9')
+  await fileMenu(page)
+  await page.click('#docForget')
+  await page.click('#docForgetPlace')
+  await halves(page,1)
+  await at(page,9)
+  assert.deepEqual(await savedViews(page),[])
+})
+
+scenario('Bölünmüş sayfada sağ yarıdaki başlık sağ yarıya işaretlenir',async page=>{
+  await open(page,save('yerimi.pdf',spreadPdf(2)))
+  await drawn(page)
+  await layoutMenu(page)
+  await page.check('#pdfViewSplit')
+  await halves(page,2)
+  await fileMenu(page)
+  await page.click('#docContentsOpen')
+  await page.locator('#docContentsList button').filter({hasText:'Sag bolum'}).or(page.locator('#docContentsAll:not([hidden])')).first().waitFor()
+  await page.locator('#docPage [data-half=right] [data-kita-heading]').waitFor({state:'attached'})
+  assert.equal(await page.locator('#docPage [data-half=left] [data-kita-heading]').count(),0)
+})
+
+scenario('320 pikselde sayfa düzeni denetimleri sığar ve bölünmüş sayfa taşmaz',async page=>{
+  await open(page,save('dar-tarama.pdf',spreadPdf(2)))
+  await drawn(page)
+  await layoutMenu(page)
+  await page.check('#pdfViewSplit')
+  await halves(page,2)
+  await layoutMenu(page)
+  const outside=await page.evaluate(ids=>ids.filter(id=>{
+    const node=document.getElementById(id)!
+    node.scrollIntoView({block:'nearest'})
+    const r=node.getBoundingClientRect()
+    return !r.width||r.left<0||r.right>innerWidth+1||r.top<0||r.bottom>innerHeight+1
+  }),['pdfViewSplit','pdfViewLeft','pdfViewRight','pdfViewTop','pdfViewBottom','pdfViewReset','docForget','docClose'])
+  assert.deepEqual(outside,[])
+  assert(await page.evaluate(()=>['viewer','docMenu','docScroll'].every(id=>{
+    const node=document.getElementById(id)!
+    return node.scrollWidth<=node.clientWidth+1
+  })),'yatay taşma')
+  assert.deepEqual(await unnamed(page),[])
+},{width:320,height:640})
+
+scenario('Kaydırıcıdan başlayan dikey kaydırma kırpmayı değiştirmez; dokunma, yatay sürükleme ve klavye değiştirir',async page=>{
+  await open(page,save('dokunma.pdf',spreadPdf(2)))
+  await drawn(page)
+  await layoutMenu(page)
+  await page.fill('#pdfViewLeft','4')
+  await page.waitForSelector('#docPage .pdf-view-crop canvas')
+  const saved=()=>page.evaluate(()=>Object.entries(localStorage).find(([k])=>k.startsWith('pdfview-v1-'))?.[1]??'')
+  const before=await saved()
+  assert.match(before,/"left":4/)
+  await page.evaluate(()=>{
+    const w=window as any
+    w.redraws=0
+    new MutationObserver(()=>w.redraws++).observe(document.getElementById('docPage')!,{childList:true})
+  })
+  const redraws=()=>page.evaluate(()=>(window as any).redraws as number)
+  const cdp=await page.context().newCDPSession(page)
+  const send=(type:'touchStart'|'touchMove'|'touchEnd'|'touchCancel',points:number[][])=>
+    cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(([x,y])=>({x,y}))})
+  const scrollTop=()=>page.evaluate(()=>document.getElementById('docMenu')!.scrollTop)
+  /** Kaydırma ve ivmesi bitene kadar bekler. */
+  async function settle(){
+    for(let last=-1,top=await scrollTop();top!==last;last=top,top=await scrollTop())await page.waitForTimeout(200)
+  }
+  async function toEnd(){
+    await page.evaluate(()=>{const menu=document.getElementById('docMenu')!;menu.scrollTop=menu.scrollHeight})
+    await page.waitForTimeout(200)
+  }
+  /** `share` noktaları kaydırıcının genişliğine oranlıdır; `path` başlangıca göre piksel kaymalarıdır. */
+  async function gesture(id:string,share:number,path:number[][],end:'touchEnd'|'touchCancel'='touchEnd'){
+    const box=(await page.locator('#'+id).boundingBox())!
+    const x=box.x+box.width*share,y=box.y+box.height/2
+    await send('touchStart',[[x,y]])
+    let [fromX,fromY]=[0,0]
+    for(const [toX,toY] of path){
+      for(let i=1;i<=8;i++){
+        await send('touchMove',[[x+fromX+(toX-fromX)*i/8,y+fromY+(toY-fromY)*i/8]])
+        await page.waitForTimeout(16)
+      }
+      ;[fromX,fromY]=[toX,toY]
+    }
+    await send(end,[])
+    await settle()
+  }
+  const untouched=async(id:string,value:string,label:string)=>{
+    assert.equal(await page.inputValue('#'+id),value,label+': değer değişti')
+    assert.equal(await page.textContent('#'+id+'+span'),'%'+value,label+': sayı değişti')
+    assert.equal(await saved(),before,label+': kayıt değişti')
+    assert.equal(await redraws(),0,label+': sayfa yeniden çizildi')
+  }
+  for(const id of ['pdfViewLeft','pdfViewRight','pdfViewTop','pdfViewBottom']){
+    await toEnd()
+    const end=await scrollTop()
+    assert(end>100,'menü kaydırılabilir değil')
+    await gesture(id,.7,[[0,240]])
+    assert(await scrollTop()<end,id+': dikey kaydırma engellendi')
+    await untouched(id,id==='pdfViewLeft'?'4':'0',id+' aşağı sürükleme')
+  }
+  await toEnd()
+  await gesture('pdfViewLeft',.7,[[0,-200]])
+  await untouched('pdfViewLeft','4','sonda yukarı sürükleme')
+  await toEnd()
+  await gesture('pdfViewLeft',.7,[[5,2],[30,220]])
+  await untouched('pdfViewLeft','4','titreyip dikey kaydırma')
+  await toEnd()
+  await gesture('pdfViewLeft',.7,[[0,200],[0,0]])
+  await untouched('pdfViewLeft','4','gidip dönen kaydırma')
+  await toEnd()
+  await gesture('pdfViewLeft',.7,[],'touchCancel')
+  await untouched('pdfViewLeft','4','iptal edilen dokunuş')
+
+  const value=async()=>Number(await page.inputValue('#pdfViewLeft'))
+  const committed=async(label:string)=>{
+    const now=await value()
+    assert.match(await saved(),new RegExp('"left":'+now+'[,}]'),label+': kaydedilmedi')
+    assert(await redraws()>0,label+': sayfa yeniden çizilmedi')
+    await page.evaluate(()=>{(window as any).redraws=0})
+  }
+  const width=async()=>(await page.locator('#pdfViewLeft').boundingBox())!.width
+  await toEnd()
+  await gesture('pdfViewLeft',.16,[[await width()*.56,0]])
+  assert(await value()>=15,'yatay sürükleme işlemedi')
+  await committed('yatay sürükleme')
+  await toEnd()
+  await gesture('pdfViewLeft',.72,[[-await width()*.3,0],[-await width()*.3,90]])
+  assert(await value()<=13,'dikeye sapan yatay sürükleme işlemedi')
+  await committed('yatay başlayan sürükleme')
+  await toEnd()
+  await gesture('pdfViewLeft',.9,[])
+  assert(await value()>=20,'dokunma işlemedi')
+  await committed('dokunma')
+  const tapped=await value()
+  await page.press('#pdfViewLeft','ArrowLeft')
+  assert.equal(await value(),tapped-1)
+  await committed('klavye')
+},{width:412,height:880},true)

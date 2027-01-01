@@ -2,6 +2,8 @@ import {readDocument,extension,placeholders,type DocumentSource,type OutlineEntr
 import {fold,matcher} from './reader-text.ts'
 import {parseProgress,packProgress,type Note,type SceneContext} from './reader-store.ts'
 import {createSearch} from './reader-search.ts'
+import {visibleTextEnd,textUpTo} from './reader-boundary.ts'
+import {createPdfView} from './pdf-view.ts'
 import {createNotes} from './reader-notes.ts'
 import {icon,drawIcons,fileIcon} from './reader-icons.ts'
 import {createContents} from './reader-contents.ts'
@@ -45,6 +47,8 @@ type Stop={index:number,scroll:number,top:number,layout:string,visit:boolean,
 let anchor:Stop|undefined,trail:Stop[]=[],visitStart=0,forgotten=false
 // Sayfa içi arama kaydırmadan önceki yer ve aramanın getirdiği nokta.
 let lookout:{from:Stop,landed:number}|undefined
+// Uzun sayfada gerçek okuma yerinde görülmüş baş: `end` sayfa metnindeki konum, `text` aranacak metin.
+let seen:{index:number,end:number,text:string}|undefined
 // Kitaplığa yalnızca ilk sayfası gerçekten gösterilen belge yazılır.
 let unshelved:File|undefined
 // Göz atma başlarken gerçek sayfada görülmüş başlık hedefleri. Kümede olmayan okunmamış sayılır.
@@ -53,11 +57,17 @@ let glimpsed=new Set<string>()
 let remarked=false
 const image=()=>['cbz','png','jpg','jpeg','gif','webp'].includes(kind)
 const graphic=()=>kind==='pdf'&&!flow.checked||image()
+/** Yeniden akan metin: sayfa ekrandan uzun olabilir, okuma sınırı görülen satırdadır.
+    PDF, tablo ve görsellerde sınır sayfanın kendisidir. */
+const reflow=()=>!!kind&&!['pdf','csv','tsv','xlsx'].includes(kind)&&!image()
+/** Ekrandaki kaydırma aramanın kendi hareketi mi? Elle kaydırılınca yeni yer okunan yer olur. */
+const searchMoved=()=>!!lookout&&Math.abs(area.scrollTop-lookout.landed)<=2
+const covered=()=>panels.some(([panel])=>!panel.hidden)
 const reading=()=>anchor?.index??index
 // Kaydırma oranı geçici paneller kapalıymış gibi ölçülür; geçmiş çubuğu veya arama açıkken konum kaymaz.
 const span=()=>Math.max(1,[trailBar,actions,search,prefs,marks,editor,quoting,headings,el('docNotice')]
   .reduce((height,panel)=>height-panel.offsetHeight,area.scrollHeight-area.clientHeight))
-const layout=()=>[zoom,area.clientWidth,flow.checked,...looks.map(name=>look[name].value)].join()
+const layout=()=>[zoom,area.clientWidth,flow.checked,pdfView.signature(),...looks.map(name=>look[name].value)].join()
 function remember(){
   if(!key)return
   try{
@@ -66,17 +76,37 @@ function remember(){
     else localStorage.removeItem(key)
   }catch{notice('Konum ve ayraçlar bu cihazda kaydedilemedi.')}
 }
-function capture(){
+function capture(back=false){
   if(!ready||!dialog.open)return
-  scroll=Math.min(1,area.scrollTop/span())
+  // Aramanın getirdiği nokta kayda geçmez.
+  scroll=searchMoved()?lookout!.from.scroll:Math.min(1,area.scrollTop/span())
   remember()
+  sight(back)
+}
+/** Okuma sınırını ölçer. Önizleme, çizim ve aramanın kendi kaydırması okuma yeri sayılmaz.
+    `back`: okur kendisi geri kaydırmış olabilir. Yoksa aynı sayfada sınır yalnızca ilerler;
+    açılıp kapanan paneller onu daraltmaz. */
+function sight(back=false){
+  if(!reflow()||anchor||!ready||!dialog.open||searchMoved())return
+  const end=visibleTextEnd(page,area.getBoundingClientRect().bottom)
+  if(seen?.index===index&&(end===seen.end||end<seen.end&&(!back||covered())))return
+  seen={index,end,text:textUpTo(page,end)}
+  finder.bound()
+}
+/** Arama için okunan sayfanın güvenli başı. Henüz ölçülmediyse boş: hiçbir metin verilmez. */
+const prefix=()=>!reflow()?undefined:seen?.index===reading()?seen.text:''
+/** Açık sayfada vurgulanabilecek metnin `textContent` uzunluğu. */
+function reach(){
+  if(!reflow()||finder.isAll()||index<reading())return Infinity
+  return index===reading()&&seen?.index===index?seen.end:0
 }
 function dispose(){
   clearTimeout(scrollTimer);clearTimeout(resizeTimer);clearInterval(musicTimer)
   capture()
   ready=false;rendering++;key=''
   source?.dispose();source=undefined
-  anchor=lookout=undefined;trail=[];visitStart=0;forgotten=false
+  anchor=lookout=seen=undefined;trail=[];visitStart=0;forgotten=false
+  pdfView.close()
   unshelved=undefined;glimpsed=new Set();remarked=false
   focusMode(false)
   contents.reset()
@@ -101,8 +131,11 @@ function music(){
 }
 /** `own`: alıntı modülü kendi panelini açıp kapatıyor. Taslağına ve odaklı okumaya dokunulmaz. */
 function menu(target?:HTMLElement,own=false){
+  // Panel açılmadan önceki görünüm okuma sınırıdır. Açık panel varken ölçüm gerekmez.
+  if(!covered())sight()
   if(target&&!own)focusMode(false)
   const leaving=!quoting.hidden&&target!==quoting&&!own
+  const closingSearch=!search.hidden&&target!==search&&target!==quoting
   for(const [panel] of panels)panel.hidden=panel!==target
   for(const [,opener] of panels)
     opener?.setAttribute('aria-expanded',String(panels.some(([panel,other])=>other===opener&&panel===target)))
@@ -110,6 +143,9 @@ function menu(target?:HTMLElement,own=false){
   if(leaving)quotes.dismiss()
   // Seçim yapılırken arama vurgusu sökülmez; DOM değişirse seçim kaybolur.
   if(search.hidden&&target!==quoting&&hits.length){clearHits();quotes.render()}
+  // Panel kapanınca görünüm uzar; eşleşmeye kaydırılmış sayfa okunmamış satır açmasın.
+  if(closingSearch&&searchMoved()&&reach()<Infinity&&area.scrollTop>lookout!.from.top)area.scrollTop=lookout!.from.top
+  if(!covered())sight()
 }
 /** Klavyeyle açılan panelde odak ilk denetime geçer. */
 function toggle(panel:HTMLElement,event:MouseEvent){
@@ -188,6 +224,7 @@ async function show(n:number,at=0,exact?:Stop){
   quotes.reset()
   notice()
   index=n;scroll=at
+  if(!anchor&&seen?.index!==n)seen=undefined
   number.value=String(n+1);number.max=String(doc.count)
   btn('docPrev').disabled=n===0;btn('docNext').disabled=n===doc.count-1
   el('docCount').textContent='/ '+doc.count
@@ -198,16 +235,22 @@ async function show(n:number,at=0,exact?:Stop){
   page.classList.toggle('graphic',graphic())
   page.style.width=graphic()?width+'px':''
   page.style.fontSize=18*zoom/100+'px'
+  const paged=kind==='pdf'&&!flow.checked
+  pdfView.visible(paged)
   page.textContent='Açılıyor…'
   try{
-    const content=await doc.render(n,width,flow.checked)
+    // Kırpılan ve bölünen sayfa büyüdüğü için çizim de büyür; ekrandaki genişlik aynı kalır.
+    const content=await doc.render(n,paged?width*pdfView.resolution():width,flow.checked)
     if(ticket!==rendering)return
-    page.replaceChildren(content)
+    page.replaceChildren(paged?pdfView.apply(content):content)
+    // Sonradan yerleşen görsel metni aşağı iter; sınır ondan sonra ölçülür.
+    if(reflow())await Promise.allSettled(Array.from(page.querySelectorAll('img'),img=>img.decode()))
     await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()))
     if(ticket!==rendering)return
     area.scrollTo(0,exact&&exact.layout===layout()?exact.top:at*span())
     ready=true
     remember();applyLink()
+    sight();finder.bound()
     quotes.render()
     if(!search.hidden)highlight()
     contents.draw()
@@ -226,7 +269,7 @@ function shelve(doc:DocumentSource){
   try{if(file)rememberBook(file,key,doc.count)}catch{}
 }
 // Çizim sürerken piksel konumu anlamsızdır; boş düzen imzası oran ile geri yüklemeyi seçtirir.
-const here=():Stop=>({index,scroll,top:area.scrollTop,layout:ready?layout():'',visit:!!anchor})
+const here=():Stop=>searchMoved()?lookout!.from:{index,scroll,top:area.scrollTop,layout:ready?layout():'',visit:!!anchor}
 function push(stop:Stop){
   trail.push(stop)
   if(trail.length>30){trail.shift();visitStart=Math.max(0,visitStart-1)}
@@ -242,7 +285,6 @@ function jumpTo(n:number){
 }
 /** Elle kaydırılmadıysa, aramanın sayfayı kaydırmadan önceki yeri okunan yerdir. */
 function origin():Stop{
-  if(lookout&&Math.abs(area.scrollTop-lookout.landed)<=2)return lookout.from
   capture()
   return here()
 }
@@ -281,7 +323,7 @@ function home(){
 function adopt(){
   const stop=anchor
   if(!stop)return
-  anchor=undefined
+  anchor=lookout=seen=undefined
   // Yeni konum açık görünümde başlar; eski yere dönüş görünümü değiştirmez.
   trail=trail.slice(0,visitStart).concat({...stop,visit:false,graphic:false})
   capture();remember()
@@ -345,6 +387,13 @@ function quoteRows():Node[]{
   head.textContent='Alıntılar ve vurgular'
   return [head,...saved.map(q=>entryButton(quoteEntry(key,q),()=>void toQuote(q.page,q.id)))]
 }
+// Görüntü PDF’de kırpma ve bölme. Ayar değişince aynı kaynak sayfası yeniden çizilir;
+// göz atma, geçmiş ve kalınan yer değişmez.
+const pdfView=createPdfView({changed:()=>{
+  if(!source||!dialog.open)return
+  capture()
+  void show(index,scroll)
+}})
 const quotes=createQuotes({
   page,panel:quoting,
   // Okuyucunun kendi "metin yok" uyarısı belge metni değildir.
@@ -368,6 +417,32 @@ function clearHits(){
   if(hits.length)page.normalize()
   hits=[];hit=-1;el('docMatches').textContent=''
 }
+/** Görülen son karakterin satır altı, ekran koordinatında. */
+function lineBottom(end:number){
+  let left=(page.textContent??'').slice(0,end).trimEnd().length
+  const walker=document.createTreeWalker(page,NodeFilter.SHOW_TEXT)
+  while(left>0&&walker.nextNode()){
+    const node=walker.currentNode as Text
+    if(left<=node.length){
+      const range=document.createRange()
+      range.setStart(node,left-1);range.setEnd(node,left)
+      return range.getBoundingClientRect().bottom
+    }
+    left-=node.length
+  }
+}
+/** Eşleşmeyi ortaya almak sınırın altındaki satırları açmasın; okunan yerden (`floor`) geriye itilmez. */
+function rein(floor:number){
+  const end=reach(),bottom=end<Infinity?lineBottom(end):undefined
+  if(bottom===undefined)return
+  const over=area.getBoundingClientRect().bottom-bottom
+  if(over>0&&area.scrollTop>floor)area.scrollTop=Math.max(floor,area.scrollTop-over)
+}
+/** Arama görünümü kaydırdıysa okunan yere döner. */
+function rewind(){
+  if(searchMoved())area.scrollTop=lookout!.from.top
+  lookout=undefined
+}
 function advance(){
   if(!hits.length)return
   hits[hit]?.removeAttribute('aria-current')
@@ -375,12 +450,14 @@ function advance(){
   hits[hit].setAttribute('aria-current','true')
   const from=origin()
   hits[hit].scrollIntoView({block:'center'})
+  rein(from.top)
   lookout={from,landed:area.scrollTop}
   el('docMatches').textContent=(hit+1)+' / '+hits.length
 }
 function highlight(){
   clearHits()
-  const pattern=matcher(query.value)
+  const pattern=matcher(query.value),limit=reach()
+  let passed=0
   // Arama işaretleri düğümleri böler veya birleştirir; vurgu aralıkları her seferinde yeniden kurulur.
   if(!pattern||!ready){quotes.render();return}
   const walker=document.createTreeWalker(page,NodeFilter.SHOW_TEXT)
@@ -390,6 +467,7 @@ function highlight(){
     const value=node.textContent||'',frag=document.createDocumentFragment()
     let last=0
     for(const match of fold(value).matchAll(pattern)){
+      if(passed+match.index+match[0].length>limit)break
       const mark=document.createElement('mark')
       mark.textContent=value.slice(match.index,match.index+match[0].length)
       hits.push(mark)
@@ -398,14 +476,19 @@ function highlight(){
       if(hits.length>=500)break
     }
     if(last){frag.append(value.slice(last));node.parentNode?.replaceChild(frag,node)}
-    if(hits.length>=500)break
+    passed+=value.length
+    if(hits.length>=500||passed>=limit)break
   }
   el('docMatches').textContent='0'
   quotes.render()
   advance()
 }
 const finder=createSearch({
-  source:()=>source,limit:reading,term:()=>query.value,
+  source:()=>source,limit:reading,term:()=>query.value,prefix,
+  scopeChanged:()=>{
+    if(!ready)return
+    rewind();highlight()
+  },
   visit:async n=>{
     const from=origin()
     menu()
@@ -460,6 +543,7 @@ export async function openDocument(file:File,player:ReaderHost,target?:Target){
     const opened=await readDocument(file)
     if(ticket!==revision){opened.dispose();return}
     source=opened;key=id
+    if(kind==='pdf')pdfView.open(key)
     if(!opened.count)throw Error('Belgede okunabilir sayfa yok.')
     const saved=parseProgress(localStorage.getItem(key))
     if(saved.index<opened.count)index=saved.index
@@ -476,7 +560,7 @@ export async function openDocument(file:File,player:ReaderHost,target?:Target){
     notice(e instanceof Error&&/[çğıöşü]/i.test(e.message)?e.message:'Bu dosya açılamadı. Türü ve içeriğini kontrol et.')
   }
 }
-area.onscroll=()=>{clearTimeout(scrollTimer);scrollTimer=window.setTimeout(capture,200)}
+area.onscroll=()=>{clearTimeout(scrollTimer);scrollTimer=window.setTimeout(()=>capture(true),200)}
 dialog.onclose=()=>{revision++;dispose();notice()}
 dialog.oncancel=e=>{
   // Escape önce açık paneli, sonra odaklı okumayı, en son belgeyi kapatır.
@@ -523,7 +607,7 @@ btn('docContentsOpen').onclick=e=>{
   contents.open()
   if(!e.detail)contents.focus()
 }
-window.addEventListener('pagehide',capture)
+window.addEventListener('pagehide',()=>capture())
 btn('docClose').onclick=()=>{capture();dialog.close()}
 btn('docNext').onclick=()=>void show(index+1)
 btn('docPrev').onclick=()=>void show(index-1)
@@ -542,13 +626,13 @@ btn('docHits').onclick=()=>menu(search)
 btn('docPrefs').onclick=e=>toggle(prefs,e)
 btn('docFind').onclick=()=>{
   const open=search.hidden
-  if(open)finder.reopen()
+  if(open){sight(true);finder.reopen()}
   menu(open?search:undefined)
   if(!open)return
   query.focus()
   if(kind==='pdf'&&!flow.checked){capture();flow.checked=true;void show(index,scroll)}
 }
-query.oninput=()=>{finder.clear();highlight()}
+query.oninput=()=>{rewind();finder.clear();highlight()}
 el('docSearch').onsubmit=e=>{e.preventDefault();advance()}
 for(const name of looks)look[name].onchange=()=>{
   capture()
@@ -568,8 +652,13 @@ function forget(everything:boolean,message:string){
     pins={marks:[],notes:{}}
     quotes.reset()
   }
+  capture()
   forgotten=true
+  // Sayfa düzeni de unutulur; düzenlenmiş çizim yenilenir.
+  const arranged=!!pdfView.signature(),previewing=!!anchor
+  pdfView.forget()
   home() // Önizlemedeyken unutmak spoiler sınırını ileri taşımasın.
+  if(arranged&&!previewing&&kind==='pdf'&&!flow.checked)void show(index,scroll)
   trail=[]
   remember();notes.draw();drawTrail();finder.bound();contents.draw()
   chosen()

@@ -76,6 +76,8 @@ function markCanvas(canvas:HTMLCanvasElement,viewport:import('pdfjs-dist').PageV
     const point=viewport.convertToViewportPoint(x??left,y??top)
     const marker=document.createElement('span')
     marker.dataset.kitaHeading=anchor
+    // Bölünmüş sayfada işaretin hangi yarıya taşınacağını belirler.
+    marker.dataset.kitaX=String(Math.max(0,Math.min(100,point[0]/viewport.width*100||0)))
     marker.style.cssText='position:absolute;left:0;width:1px;height:1px;pointer-events:none'
     marker.style.top=Math.max(0,Math.min(99.9,point[1]/viewport.height*100||0))+'%'
     frame.append(marker)

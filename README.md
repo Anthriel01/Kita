@@ -20,7 +20,8 @@ Kıta, Witcher kitaplarını okurken bulunduğun sahnenin atmosferine göre müz
 - **İçindekiler** belgenin kendi başlıklarını gösterir. İleridekiler, sen istemedikçe listelenmez.
 - **Kitaplık** yalnızca Kıta’da açtığın belgeleri tutar: son okunanlar, favoriler, listeler, notlar. Klasör taramaz. Son dosya oturum boyunca hazırdır; diğerlerini istersen cihazda kopya saklayarak veya yeniden seçerek açarsın.
 - **Aa** yalnızca görünümü değiştirir: boyut ve zemin; metin belgelerinde yazı ailesi, satır aralığı ve metin genişliği.
-- Büyüteç açık sayfada veya **Belgede ara** ile kaldığın yere kadar Türkçe arar. Sonraki sayfalar, sen **Tüm belge**yi seçmedikçe taranmaz.
+- Büyüteç açık sayfada veya **Belgede ara** ile kaldığın yere kadar Türkçe arar. EPUB, TXT, Markdown, DOCX gibi uzun metinlerde sınır ekranda gördüğün son satırdır; PDF’de kaldığın sayfadır. İlerisi, sen **Tüm belge**yi seçmedikçe taranmaz ve vurgulanmaz.
+- Taranmış PDF için belge menüsündeki **Sayfa düzeni** kenarları kırpar ve iki sayfalık yatay taramayı alt alta böler. Ayar belge başına hatırlanır.
 - Sonuçtan veya ayraçtan göz atarken okuma konumun ve müzik değişmez. **Kaldığım yere dön** veya **Buradan devam et**.
 - Alttaki tek **ayraç** düğmesi sayfayı işaretleme, not ve ayraç listesini birlikte açar. Nota karakter etiketi ve o anki parçayı ekleyebilirsin. Eşlenmiş PDF’de sahne bilgisi de saklanır.
 - Metni seçince dört renkle vurgulayabilir, vurgusuz alıntılayabilir veya not ekleyebilirsin. PDF’de **Metin görünümü** gerekir.

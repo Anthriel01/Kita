@@ -28,15 +28,28 @@ Aynı anda tek panel açıktır.
 
 ## Arama
 
-**Ctrl+F** veya büyüteç açar. Kutuya yazdıkça açık sayfadaki eşleşmeler vurgulanır ve ilkine kaydırılır. Enter sıradakine geçer. PDF’de arama metin görünümüne geçer. Büyük ve küçük harf Türkçe kurallarıyla eşleşir (İ/i, I/ı).
+**Ctrl+F** veya büyüteç açar. Kutuya yazdıkça açık sayfadaki eşleşmeler (uzun metinde okuma sınırına kadar, aşağıya bak) vurgulanır ve ilkine kaydırılır. Enter sıradakine geçer. PDF’de arama metin görünümüne geçer. Büyük ve küçük harf Türkçe kurallarıyla eşleşir (İ/i, I/ı).
 
-Birden fazla sayfalı metin belgelerinde ve PDF’de **Belgede ara** düğmesi de çıkar.
+**Belgede ara** düğmesi metin belgelerinde (tek sayfalık olsalar da) ve birden fazla sayfalı PDF ile tablolarda çıkar.
 
-- Varsayılan kapsam **Okuduğum yere kadar**. 1. sayfadan kaldığın sayfaya kadar olan metin okunur. Sonraki sayfalar taranmaz.
-- Sınır sayfa düzeyindedir. Kaldığın sayfanın tamamı, henüz gözünle ulaşmadığın satırları da içererek taranır. EPUB’da bir sayfa bütün bir bölümdür. TXT ve kaynak kodunda yaklaşık 60.000 karakterlik bir parçadır. Markdown ve HTML tek sayfadır: orada açık sayfa araması dosyanın tamamını kapsar, spoiler sınırı yoktur.
-- **Tüm belge** yalnızca sen seçip aradığında taranır. Arama panelini yeniden açınca kapsam korumaya döner.
+- Varsayılan kapsam **Okuduğum yere kadar**. Önceki sayfalar ve kaldığın sayfa taranır; sonraki sayfalar taranmaz.
+- **Uzun metinde sınır ekranda gördüğün son satırdır.** EPUB, TXT, kaynak kodu, Markdown, HTML, DOCX, ODT ve PPTX’te kaldığın sayfa yalnızca okuma alanında tamamı görünmüş son satıra kadar taranır ve vurgulanır. Yarım görünen satır dahil edilmez. Yukarıda kalan satırlar dahildir.
+- **PDF, CSV, TSV ve XLSX’te sınır sayfa düzeyindedir:** kaldığın sayfanın tamamı taranır.
+- Sınır gerçek okuma yerine göredir. Göz atmak (sonuç, ayraç, alıntı, İçindekiler) ve aramanın eşleşmeye kaydırması onu ilerletmez. Kendin ilerledikçe genişler, geri kaydırınca geri gelir.
+- Kaldığın sayfadan ileriye göz atarken uzun metinde sayfa içi vurgu yapılmaz.
+- **Tüm belge** yalnızca sen seçtiğinde geçerlidir; açık sayfadaki vurgu da o zaman sınırsızdır. Arama panelini yeniden açınca kapsam korumaya döner.
 - Her eşleşen sayfa tek sonuçtur. En fazla 100 sonuç sayfası gösterilir. Uzun tarama **Durdur** ile kesilir.
 - Taranmış (görüntü) PDF sayfalarında metin bulunmaz. CBZ ve görsellerde belge araması yoktur. Satır sonunda tireyle bölünen sözcükler eşleşmeyebilir.
+
+## PDF sayfa düzeni
+
+PDF’nin belge menüsünde **Sayfa düzeni**. Yalnızca sayfa görünümünde çıkar; metin görünümü ve diğer biçimlerde yoktur.
+
+- **İki sayfalık taramayı ayır:** yatay sayfalar alt alta iki yarı olur, önce sol sonra sağ. Dikey sayfalar bölünmez.
+- **Kenar kırpma:** her kenardan en çok %25.
+- Yalnızca ekrandaki çizim değişir. Dosya, sayfa numarası, basılı sayfa eşlemesi, ayraçlar ve alıntılar aynı kalır; bir PDF sayfasının iki yarısı tek sayfa sayılır.
+- Ayar belge başına bu cihazda saklanır ve yedeğe girmez. **Düzeni sıfırla** veya **Kayıtlı konumu unut** siler.
+- Okuma sırası her zaman soldan sağadır; otomatik boşluk algılama veya eğrilik düzeltme yoktur.
 
 ## Sayfa geçmişi ve göz atma
 
@@ -132,6 +145,6 @@ Konum, ayraçlar, notlar ve alıntılar dosyanın boyutu ile başından ve sonun
 
 Kitaplık için açılan belgenin adı, boyutu, türü, sayfa sayısı ve son açılış zamanı ile senin favori ve liste seçimlerin de aynı yerde tutulur. Çevrimdışı kopyayı o oturumda en son açtığın belge için oluşturabilirsin. Kopya cihazda kalır ve uygulama tarafından ayrıca şifrelenmez. Depolama alanı daraldığında tarayıcı kopyayı silebilir. Özgün dosyayı sakla.
 
-Belge menüsündeki **Kayıtlı konumu unut** açık dosyanın konumunu siler. Ayraç veya alıntı varsa önce sorar: yalnızca konumu unutabilir ya da ayraç, not ve alıntıları da silebilirsin. Unutulan konum o açılışta yeniden kaydedilmez.
+Belge menüsündeki **Kayıtlı konumu unut** açık dosyanın konumunu ve PDF sayfa düzenini siler. Ayraç veya alıntı varsa önce sorar: yalnızca konumu unutabilir ya da ayraç, not ve alıntıları da silebilirsin. Unutulan konum o açılışta yeniden kaydedilmez.
 
 Dosya içeriği, dosya adı, arama sözcükleri, notlar, etiketler ve alıntılar sunucuya, sohbet bağlantısına veya müzik uygulamalarına iletilmez. Belge araması cihazda çalışır ve bağlantı açmaz. PDF eşlemesini açarsan seçili kitabın numarası ve eşleşen sayfa, müziği yönetmek için PC’de Kıta’nın yerel sunucusuna, Android’de uygulamanın yerel oynatıcısına aktarılır.

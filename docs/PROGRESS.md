@@ -1,5 +1,14 @@
 # Kıta ilerleme kaydı
 
+## 1.5.0 (versionCode 7)
+
+- Uzun metinde spoiler sınırı sayfa sonundan görülen son satıra indi (EPUB, TXT, kaynak kodu, Markdown, HTML, DOCX, ODT, PPTX). Sayfa içi vurgu, eşleşme gezintisi ve belge araması aynı sınırı kullanır. Aramanın kendi kaydırması kalınan yeri değiştirmez. Tek sayfalık metinlerde de **Belgede ara** çıkar. PDF, CSV, TSV ve XLSX sayfa düzeyinde kaldı.
+- PDF **Sayfa düzeni**: kenar kırpma ve yatay iki sayfalık taramayı alt alta bölme. Belge başına `pdfview-v1-<özet>`; yedeğe girmez. Okuma alanına yeni kalıcı düğme eklenmedi.
+- Kod: `app/reader-boundary.ts`, `app/pdf-view.ts`, `app/pdf-view.css`; `app/reader.ts`, `app/reader-search.ts`, `app/formats.ts`, `tools/reader-build.ts`.
+- Tip denetimi, 118 birim ve paket testi, 8 ana arayüz kontrolü ve 70 okuyucu senaryosu geçti. Android 15 emülatöründe 1.4.0’dan yükseltmede çevrimdışı PDF, konum, favori, parça bilgili ayraç notu ve vurgu korundu. Uzun TXT’de varsayılan arama ilerideki iki eşleşmeyi gizledi, tüm belge araması gösterdi. 320 ve 412 pikselde PDF düzeni, yeniden açma ve Android Geri denendi. Fiziksel telefon denenmedi.
+- İlk Android denemesinde menüyü dikey kaydırmak kırpma değerini değiştirdi. Dokunma yönü ayrıldı ve regresyon testi eklendi. Düzeltilmiş imzalı pakette aynı hareket değeri korudu, yatay sürükleme ve sıfırlama çalıştı.
+- Bilinen sınır: yaklaşık 1,3 milyon karakterlik tek sayfada panel açıp kapatmak bu bilgisayarda 60–100 ms sınır ölçümü yapıyor.
+
 ## 1.4.0 (versionCode 6)
 
 - Alıntı ve vurgu: metin seçince dört renk, vurgusuz alıntı veya not. PDF’de metin görünümü. Kayıt `quotes-v1-<özet>`; `reader-v1-…` şeması değişmedi.
@@ -48,8 +57,8 @@ Bu listedeki içindekiler ve son okunanlar rafı 1.3.0 ile eklendi.
 
 1. Ayraç ve notları dışa/içe aktarma ile tek yerden notlarda arama 1.4.0 ile eklendi.
 2. Klasör taraması, istenirse ayrı ve isteğe bağlı. (İçindekiler ve açılan belgeler rafı 1.3.0’da eklendi.)
-3. Alıntı ve vurgu 1.4.0 ile eklendi. EPUB/TXT gibi uzun “sayfalarda” spoiler sınırını kaydırma konumuna indirme açık.
-4. Taranmış PDF için kenar kırpma ve çift sayfa bölme (basılı sayfa eşlemesi ayrı saklanarak).
+3. Alıntı ve vurgu 1.4.0, uzun “sayfalarda” spoiler sınırını görülen satıra indirme 1.5.0 ile eklendi.
+4. Taranmış PDF için kenar kırpma ve çift sayfa bölme 1.5.0 ile eklendi.
 
 ## 1.1.0
 
