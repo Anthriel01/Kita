@@ -1,0 +1,20 @@
+#docShelf .folder{display:flex;flex-direction:column;gap:10px;min-width:0}
+#docShelf .folder p{margin:0;font-size:14px}
+#docShelf .folder [hidden]{display:none!important}
+#docShelf .folder #folderPrivacy{font-size:12px;color:var(--muted)}
+#docShelf .folder #folderPick{display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 14px;border:1px solid var(--accent);background:var(--accent);color:var(--cta);font-size:14px}
+#docShelf .folder #folderFilters{display:flex;flex-wrap:wrap;gap:6px}
+#docShelf .folder :is(#folderQuery,#folderType){min-width:0;min-height:44px;font-size:16px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
+#docShelf .folder #folderQuery{flex:1 1 180px}
+#docShelf .folder #folderType{flex:1 0 130px;max-width:100%}
+#docShelf .folder #folderStatus{color:var(--muted)}
+#docShelf .folder #folderStatus:empty,#docShelf .folder #folderError:empty{display:none}
+#docShelf .folder :is(#folderTruncated,#folderError){color:var(--gold)}
+#docShelf .folder #folderResults{list-style:none;margin:0;padding:0}
+#docShelf .folder li{border-bottom:1px solid var(--line)}
+#docShelf .folder .folder-file{display:flex;align-items:flex-start;gap:10px;width:100%;padding:11px 4px;text-align:left}
+#docShelf .folder .folder-file svg{flex:none;margin-top:2px;color:var(--gold)}
+#docShelf .folder .folder-file>span{display:block;flex:1;min-width:0}
+#docShelf .folder .folder-file bdi{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font-weight:600;overflow-wrap:anywhere}
+#docShelf .folder .folder-file[aria-busy=true]{background:var(--panel)}
+#docShelf .folder .folder-file[aria-disabled=true]:not([aria-busy=true]){opacity:.6}

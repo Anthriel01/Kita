@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
+import android.os.CancellationSignal
 import android.os.Process
 import android.provider.OpenableColumns
 import android.util.Base64
@@ -12,6 +13,7 @@ import android.webkit.WebView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.ActivityResult
+import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
@@ -19,6 +21,7 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.WebViewListener
 import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
+import org.json.JSONObject
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.RandomAccessFile
@@ -27,7 +30,7 @@ import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
 
-// Only the file the user picked (document or backup) or opened with Kıta is touched; no storage permission.
+// Only what the user picked (document, backup or folder) or opened with Kıta is touched; no storage permission.
 @CapacitorPlugin(name = "Documents")
 class DocumentsPlugin : Plugin() {
     private class Refused(message: String) : Exception(message)
@@ -37,6 +40,7 @@ class DocumentsPlugin : Plugin() {
         const val MAX_BYTES = 80L * 1024 * 1024
         const val CHUNK = 384 * 1024
         const val MAX_OPEN = 3
+        const val FOLDER_CLOSED = "Klasör kapatıldı. Yeniden seç."
         val BACKUP_NAME = Regex("[A-Za-z0-9_-]{1,60}\\.json")
         val EXTENSIONS = setOf(
             "pdf", "md", "markdown", "txt", "log", "csv", "tsv", "json", "xml", "html", "htm",
@@ -72,6 +76,16 @@ class DocumentsPlugin : Plugin() {
             "image/webp" to "webp",
             "image/gif" to "gif",
         )
+
+        // The name the reader opens a file under, or null if it cannot. `type` is asked only when needed.
+        fun typedName(name: String, type: () -> String?): String? {
+            val extension = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+            if (extension in EXTENSIONS) return name
+            val mime = type()?.lowercase(Locale.ROOT)
+            val guess = MIME_EXTENSIONS[mime] ?: return null
+            // "text/plain" is too vague to override an extension the file already has.
+            return if (extension.isEmpty() || mime != "text/plain") "$name.$guess" else null
+        }
     }
 
     // One thread owns the open documents and keeps slow providers off the UI thread.
@@ -80,6 +94,11 @@ class DocumentsPlugin : Plugin() {
     private val open = LinkedHashMap<String, Document>()
     private var picking = false
     private val backup = BackupTransfer()
+    private val folders = FolderSessions<FolderQuery.Child>()
+    // Listing runs apart from the worker, so a stuck provider cannot freeze the open document.
+    private val lister = Executors.newCachedThreadPool()
+    private var folderTicket = 0L // Main thread only, like the signal below.
+    private var listing: CancellationSignal? = null
     private val folder get() = File(context.cacheDir, "documents")
 
     // Enabled only while the reader is open, so Back keeps its system behaviour everywhere else.
@@ -100,6 +119,7 @@ class DocumentsPlugin : Plugin() {
         bridge.addWebViewListener(object : WebViewListener() {
             override fun onPageStarted(webView: WebView) {
                 back.isEnabled = false
+                dropFolder()
             }
         })
         // Copies left behind by a killed process.
@@ -114,6 +134,8 @@ class DocumentsPlugin : Plugin() {
     }
 
     override fun handleOnDestroy() {
+        dropFolder()
+        lister.shutdown()
         worker.execute {
             open.values.forEach { it.file.delete() }
             open.clear()
@@ -209,6 +231,86 @@ class DocumentsPlugin : Plugin() {
         }
     }
 
+    // Folders. Read access lasts only as long as the system's temporary grant; it is never persisted,
+    // and no URI or path crosses to the web view.
+
+    @PluginMethod
+    fun pickFolder(call: PluginCall) {
+        choose(call, Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), "folderPicked") {
+            folderTicket = folders.begin()
+            listing?.cancel()
+        }
+    }
+
+    @ActivityCallback
+    private fun folderPicked(call: PluginCall?, result: ActivityResult) {
+        picking = false
+        val uri = if (result.resultCode == Activity.RESULT_OK) result.data?.data else null
+        if (lost(call, uri, "Kıta yeniden başladı; klasör açılmadı. Klasörü yeniden seç.")) return
+        val waiting = call ?: return
+        val ticket = folderTicket
+        if (uri == null || !folders.isCurrent(ticket)) {
+            waiting.resolve(JSObject())
+            return
+        }
+        val signal = CancellationSignal()
+        listing = signal
+        lister.execute { listFolder(waiting, uri, ticket, signal) }
+    }
+
+    private fun listFolder(call: PluginCall, tree: Uri, ticket: Long, signal: CancellationSignal) {
+        try {
+            requireForeign(tree)
+            val result = FolderQuery.list(context.contentResolver, tree, signal) { name, type ->
+                typedName(name) { type }
+            }
+            val opened = folders.publish(ticket, result.children)
+            if (opened == null) {
+                call.resolve(JSObject())
+                return
+            }
+            val entries = JSArray()
+            result.children.forEachIndexed { index, child ->
+                val entry = JSObject().put("id", opened.ids[index]).put("name", child.name)
+                entries.put(entry.put("size", child.size ?: JSONObject.NULL))
+            }
+            call.resolve(
+                JSObject().put("session", opened.session).put("entries", entries).put("truncated", result.truncated),
+            )
+        } catch (error: Exception) {
+            when {
+                // Outdated by a newer pick or a reload: same answer as a cancelled picker.
+                !folders.isCurrent(ticket) -> call.resolve(JSObject())
+                error is Refused -> call.reject("Bu klasör desteklenmiyor. Başka bir klasör seç.")
+                error is SecurityException -> call.reject("Klasöre erişim izni yok. Klasörü yeniden seç.")
+                else -> call.reject("Klasör okunamadı. Yeniden seç.")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun openFolderFile(call: PluginCall) {
+        val session = call.getString("session").orEmpty()
+        when (val claim = folders.claim(session, call.getString("id").orEmpty())) {
+            is FolderSessions.Claim.Taken ->
+                worker.execute { deliver(call, claim.file.uri, claim.file.name, session) }
+            FolderSessions.Claim.Busy -> call.reject("Bir dosya zaten açılıyor.")
+            FolderSessions.Claim.Unknown -> call.reject("Klasör artık açık değil. Yeniden seç.")
+        }
+    }
+
+    @PluginMethod
+    fun closeFolder(call: PluginCall) {
+        folders.close(call.getString("session").orEmpty())
+        call.resolve()
+    }
+
+    private fun dropFolder() {
+        folders.reset()
+        listing?.cancel()
+        listing = null
+    }
+
     // Backups. The text is staged before the picker opens: a pending call's options end up in the
     // saved instance state, which cannot hold something this large. Their results never go
     // through picked/offer, so a backup is not opened as a document.
@@ -269,13 +371,14 @@ class DocumentsPlugin : Plugin() {
         }
     }
 
-    private fun choose(call: PluginCall, intent: Intent, callback: String) {
+    private fun choose(call: PluginCall, intent: Intent, callback: String, starting: () -> Unit = {}) {
         activity.runOnUiThread {
             if (picking) {
                 call.reject("Dosya seçici zaten açık.")
                 return@runOnUiThread
             }
             picking = true
+            starting()
             try {
                 startActivityForResult(call, intent, callback)
             } catch (_: ActivityNotFoundException) {
@@ -341,26 +444,43 @@ class DocumentsPlugin : Plugin() {
         }
     }
 
-    private fun deliver(call: PluginCall, uri: Uri) {
+    // `session` is set for folder files: closing the folder aborts the copy and drops the result.
+    private fun deliver(call: PluginCall, uri: Uri, fallback: String? = null, session: String? = null) {
+        fun release() {
+            if (session != null) folders.release(session)
+        }
+        fun refuse(message: String?) {
+            release()
+            call.reject(message)
+        }
         try {
             val id = UUID.randomUUID().toString()
-            val document = copy(uri, id)
-            open[id] = document
-            while (open.size > MAX_OPEN) open.remove(open.keys.first())?.file?.delete()
-            call.resolve(JSObject().put("name", document.name).put("size", document.size).put("id", id))
+            val document = copy(uri, id, fallback) { session == null || folders.isActive(session) }
+            val publish = {
+                open[id] = document
+                while (open.size > MAX_OPEN) open.remove(open.keys.first())?.file?.delete()
+                call.resolve(JSObject().put("name", document.name).put("size", document.size).put("id", id))
+            }
+            release() // Before resolving, so the page may ask for the next file at once.
+            if (session == null) {
+                publish()
+            } else if (!folders.whileActive(session, publish)) {
+                document.file.delete()
+                call.reject(FOLDER_CLOSED)
+            }
         } catch (error: Refused) {
-            call.reject(error.message)
+            refuse(error.message)
         } catch (_: SecurityException) {
-            call.reject("Dosyaya erişim izni yok. Dosyayı Kıta içinden seç.")
+            refuse("Dosyaya erişim izni yok. Dosyayı Kıta içinden seç.")
         } catch (_: FileNotFoundException) {
-            call.reject("Dosya bulunamadı veya açılamadı.")
+            refuse("Dosya bulunamadı veya açılamadı.")
         } catch (_: Exception) {
-            call.reject("Dosya alınamadı. Boş alanı ve bağlantını kontrol edip yeniden dene.")
+            refuse("Dosya alınamadı. Boş alanı ve bağlantını kontrol edip yeniden dene.")
         }
     }
 
     // A private cache copy gives an exact size even when the provider reports none or a wrong one.
-    private fun copy(uri: Uri, id: String): Document {
+    private fun copy(uri: Uri, id: String, fallback: String?, wanted: () -> Boolean): Document {
         requireForeign(uri)
         var label: String? = null
         var declared = -1L
@@ -374,7 +494,7 @@ class DocumentsPlugin : Plugin() {
                 if (sizeColumn >= 0 && !cursor.isNull(sizeColumn)) declared = cursor.getLong(sizeColumn)
             }
         }
-        val name = supportedName(label ?: uri.lastPathSegment, uri)
+        val name = supportedName(label ?: fallback ?: uri.lastPathSegment, uri)
         if (declared > MAX_BYTES) throw tooLarge()
 
         val directory = folder.apply { mkdirs() }
@@ -387,6 +507,7 @@ class DocumentsPlugin : Plugin() {
                 file.outputStream().use { target ->
                     val buffer = ByteArray(64 * 1024)
                     while (true) {
+                        if (!wanted()) throw Refused(FOLDER_CLOSED)
                         val count = source.read(buffer)
                         if (count < 0) break
                         total += count
@@ -419,12 +540,7 @@ class DocumentsPlugin : Plugin() {
     private fun supportedName(raw: String?, uri: Uri): String {
         val name = raw.orEmpty().substringAfterLast('/').substringAfterLast('\\')
             .filterNot { it.isISOControl() }.trim().takeLast(180).ifEmpty { "belge" }
-        val extension = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
-        if (extension in EXTENSIONS) return name
-        val type = context.contentResolver.getType(uri)?.lowercase(Locale.ROOT)
-        val guess = MIME_EXTENSIONS[type]
-        // "text/plain" is too vague to override an extension the file already has.
-        if (guess != null && (extension.isEmpty() || type != "text/plain")) return "$name.$guess"
-        throw Refused("Bu dosya türü desteklenmiyor.")
+        return typedName(name) { context.contentResolver.getType(uri) }
+            ?: throw Refused("Bu dosya türü desteklenmiyor.")
     }
 }

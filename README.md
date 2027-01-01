@@ -12,13 +12,14 @@ Kıta, Witcher kitaplarını okurken bulunduğun sahnenin atmosferine göre müz
 
 ## Dosya okuyucu
 
-Üstteki klasör düğmesiyle dosya aç; yanındaki **Kitaplık** daha önce açtıklarını listeler. PC’de **Ctrl+O** veya sürükleyip bırakma, Android’de dosya yöneticisinden **Birlikte aç → Kıta** da kullanılabilir. Telefonunda Kıta listelenmezse dosyayı uygulamanın içinden seç.
+Üstteki klasör simgeli **Dosya aç** düğmesiyle dosya aç; yanındaki **Kitaplık** daha önce açtıklarını listeler. PC’de **Ctrl+O** veya sürükleyip bırakma, Android’de dosya yöneticisinden **Birlikte aç → Kıta** da kullanılabilir. Telefonunda Kıta listelenmezse dosyayı uygulamanın içinden seç.
 
 - PDF, EPUB, Markdown, TXT, HTML, DOCX, ODT, XLSX, PPTX, CBZ, görseller, tablolar ve kaynak kodu.
 - Üstteki **dosya adı** belge menüsünü açar: başka dosya aç, İçindekiler, kayıtlı konumu unut; PDF için ayrıca metin görünümü ve kitapla sayfa eşleme.
 - Metne bir kez dokunmak çubukları gizler, tekrar dokunmak geri getirir. Telefonun durum ve gezinme çubukları yerinde kalır.
 - **İçindekiler** belgenin kendi başlıklarını gösterir. İleridekiler, sen istemedikçe listelenmez.
-- **Kitaplık** yalnızca Kıta’da açtığın belgeleri tutar: son okunanlar, favoriler, listeler, notlar. Klasör taramaz. Son dosya oturum boyunca hazırdır; diğerlerini istersen cihazda kopya saklayarak veya yeniden seçerek açarsın.
+- **Kitaplık** yalnızca Kıta’da açtığın belgeleri tutar: son okunanlar, favoriler, listeler, notlar. Klasörü kendiliğinden taramaz. Son dosya oturum boyunca hazırdır; diğerlerini istersen cihazda kopya saklayarak veya yeniden seçerek açarsın.
+- **Kitaplık → Klasörden aç** senin seçtiğin klasörün doğrudan içindeki desteklenen dosyaları listeler; adla arar, türe göre süzer. Yalnızca dokunduğun dosya okunur; klasör izni ve dosya listesi saklanmaz.
 - **Aa** yalnızca görünümü değiştirir: boyut ve zemin; metin belgelerinde yazı ailesi, satır aralığı ve metin genişliği.
 - Büyüteç açık sayfada veya **Belgede ara** ile kaldığın yere kadar Türkçe arar. EPUB, TXT, Markdown, DOCX gibi uzun metinlerde sınır ekranda gördüğün son satırdır; PDF’de kaldığın sayfadır. İlerisi, sen **Tüm belge**yi seçmedikçe taranmaz ve vurgulanmaz.
 - Taranmış PDF için belge menüsündeki **Sayfa düzeni** kenarları kırpar ve iki sayfalık yatay taramayı alt alta böler. Ayar belge başına hatırlanır.

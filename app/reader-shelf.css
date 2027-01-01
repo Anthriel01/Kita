@@ -4,8 +4,10 @@
 #docShelf .shelf-head{display:flex;align-items:center;gap:6px;padding:8px 10px}
 #docShelf #shelfTitle{flex:1;min-width:0;margin:0;padding:0 6px;font-size:22px;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 #docShelf button{min-width:44px;min-height:44px;color:var(--ink)}
+#docShelf #shelfOpeners{display:flex;flex-wrap:wrap;gap:8px}
+#docShelf #shelfChoose{flex:1 1 130px}
 #docShelf #shelfTop{display:flex;flex-direction:column;gap:8px;padding:0 12px 8px;border-bottom:1px solid var(--line)}
-#docShelf :is(#shelfChoose,#shelfResume,#shelfReselect,#shelfFavorite,#shelfOfflineSave,#shelfOfflineDelete,#shelfRemove,#shelfListDelete,#shelfListCreate,#shelfConfirm,#shelfConfirmAll,#shelfCancel,#shelfClear){display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 14px;border:1px solid var(--line);background:var(--bg);font-size:14px}
+#docShelf :is(#shelfChoose,#shelfFolderOpen,#shelfResume,#shelfReselect,#shelfFavorite,#shelfOfflineSave,#shelfOfflineDelete,#shelfRemove,#shelfListDelete,#shelfListCreate,#shelfConfirm,#shelfConfirmAll,#shelfCancel,#shelfClear){display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 14px;border:1px solid var(--line);background:var(--bg);font-size:14px}
 #docShelf :is(#shelfChoose,#shelfResume,#shelfReselect){background:var(--accent);border-color:var(--accent);color:var(--cta)}
 #docShelf .shelf-tabs{display:flex;gap:4px}
 #docShelf .shelf-tabs button{flex:1;min-width:0;padding:4px;font-size:14px;line-height:1.2;color:var(--muted)}

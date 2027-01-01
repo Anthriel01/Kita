@@ -1,5 +1,6 @@
-// Yerel kitaplık ekranı. Yalnızca Kıta'da açılan belgeler görünür; hiçbir klasör taranmaz ve
-// adlar cihazdan çıkmaz. Metin yalnızca textContent ile yazılır.
+// Yerel kitaplık ekranı. Rafta yalnızca Kıta'da açılan belgeler görünür ve adlar cihazdan çıkmaz.
+// Klasör kendiliğinden taranmaz; «Klasörden aç» adımı yalnızca kullanıcının seçtiği klasörü gösterir
+// ve rafa bir şey yazmaz. Metin yalnızca textContent ile yazılır.
 import {
   SHELF_KEY,clearShelf,createList,deleteList,isKey,makeCopy,parseShelf,position,remember,removeBook,restoreCopy,setMember,
   type Book,type Shelf
@@ -7,6 +8,7 @@ import {
 import {icon,drawIcons,fileIcon} from './reader-icons.ts'
 import {createNotebook} from './reader-notebook.ts'
 import {mountBackup} from './reader-backup.ts'
+import {mountFolder} from './reader-folder.ts'
 import {readQuotes} from './quote-store.ts'
 import type {Target} from './notebook-store.ts'
 
@@ -17,16 +19,16 @@ type Step={from:string}&(
   {kind:'book',key:string}|{kind:'remove',key:string}|
   /** `note`: not merkezinden istenen kayıt; belge rafta olmayabilir. */
   {kind:'reselect',key:string,why:string,note?:{target:Target,label:string}}|
-  {kind:'list',id:string}|{kind:'drop-list',id:string}|{kind:'clear'}|{kind:'backup'})
+  {kind:'list',id:string}|{kind:'drop-list',id:string}|{kind:'clear'}|{kind:'backup'}|{kind:'folder'})
 type Without<T>=T extends unknown?Omit<T,'from'>:never
 
 let api:Api,dialog:HTMLDialogElement|undefined,tab:Tab='recent',steps:Step[]=[]
 // Son açılan belge yalnızca bu oturumda, bellekte tutulur.
 let memory:{key:string,file:File}|undefined
 let ticket=0,busy=false,saving=''
-// Yedekleme görünümü açıkken dolu; görünümden her çıkışta çağrılır.
-let unmount:(()=>void)|undefined
-const release=()=>{const done=unmount;unmount=undefined;done?.()}
+// Yedekleme veya klasör görünümü açıkken dolu; görünümden her çıkışta çağrılır.
+let unmount:(()=>void)|undefined,mounted:Step|undefined
+const release=()=>{const done=unmount;unmount=mounted=undefined;done?.()}
 const notebook=createNotebook((target,label)=>void resume(target.key,{target,label}))
 
 const load=():Shelf=>{try{return parseShelf(localStorage.getItem(SHELF_KEY))}catch{return parseShelf(null)}}
@@ -117,7 +119,7 @@ function push(step:Without<Step>){
   status('')
   draw()
   // Onay adımlarında odak güvenli seçenekte başlar.
-  ;(el('shelfBody').querySelector<HTMLElement>('#shelfCancel')??el('shelfBody').querySelector<HTMLElement>('button')??el('shelfTitle')).focus()
+  ;(el('shelfBody').querySelector<HTMLElement>('#shelfCancel')??el('shelfBody').querySelector<HTMLElement>('button:not([hidden])')??el('shelfTitle')).focus()
 }
 
 function build(root:HTMLDialogElement){
@@ -127,7 +129,9 @@ function build(root:HTMLDialogElement){
       node('h2',{id:'shelfTitle',tabIndex:-1}),
       button('close','',()=>root.close(),{id:'shelfClose',ariaLabel:'Kitaplığı kapat',title:'Kapat'},'x')),
     node('div',{id:'shelfTop'},
-      button('choose','Dosya aç',()=>{root.close();api.choose()},{id:'shelfChoose',autofocus:true},'folder-open'),
+      node('div',{id:'shelfOpeners'},
+        button('choose','Dosya aç',()=>{root.close();api.choose()},{id:'shelfChoose',autofocus:true},'folder-open'),
+        button('folder','Klasörden aç',()=>push({kind:'folder'}),{id:'shelfFolderOpen'},'folder-search')),
       node('div',{className:'shelf-tabs',role:'group',ariaLabel:'Kitaplık bölümü'},
         ...([['recent','shelfTabRecent','Son okunanlar'],['favorites','shelfTabFavorites','Favoriler'],['lists','shelfTabLists','Listeler'],['notes','shelfTabNotes','Notlar']] as const)
           .map(([value,id,label])=>{
@@ -138,7 +142,7 @@ function build(root:HTMLDialogElement){
     node('p',{id:'shelfStatus',role:'status'}),
     node('div',{id:'shelfBody'}),
     node('div',{id:'shelfFoot'},
-      node('p',{},'Yalnızca Kıta’da açtığın belgeler görünür. Klasör taranmaz; adlar bu cihazda kalır.'),
+      node('p',{},'Rafta yalnızca Kıta’da açtığın belgeler görünür. Klasör kendiliğinden taranmaz; adlar bu cihazda kalır.'),
       button('backup','Yedekleme',()=>push({kind:'backup'}),{id:'shelfBackupOpen'},'archive'),
       button('clear','Geçmişi temizle',()=>push({kind:'clear'}),{id:'shelfClear'})))
   root.addEventListener('keydown',e=>{
@@ -274,6 +278,7 @@ function content(shelf:Shelf,step:Step|undefined):[string,Node[]]{
       accept('Geçmişi temizle',()=>void clear(false)),...shelf.lists.length?[all]:[],cancel()]]
   }
   if(step.kind==='backup')return ['Yedekleme',[node('div',{id:'shelfBackup'})]]
+  if(step.kind==='folder')return ['Klasörden aç',[node('div',{id:'shelfFolder'})]]
   if(step.kind==='reselect'&&step.note){
     const {target,label}=step.note
     return ['Belgeyi seç',[
@@ -301,8 +306,8 @@ function draw(){
   steps=steps.filter(s=>s.kind==='reselect'&&s.note?true:
     'key' in s?shelf.books.some(b=>b.key===s.key):'id' in s?shelf.lists.some(l=>l.id===s.id):true)
   const step=steps.at(-1),active=(document.activeElement as HTMLElement|null)?.dataset.focus
-  // Açık yedekleme görünümü yeniden kurulmaz; içindeki adım ve ileti kalır.
-  if(step?.kind==='backup'&&unmount)return
+  // Açık yedekleme veya klasör görünümü yeniden kurulmaz; içindeki seçim, adım ve ileti kalır.
+  if(step&&step===mounted)return
   release()
   const [title,body]=content(shelf,step)
   el('shelfTitle').textContent=title
@@ -313,7 +318,7 @@ function draw(){
   el('shelfFoot').hidden=!!step
   // Not merkezinde yer aramaya ve sonuçlara kalır.
   const noting=!step&&tab==='notes'
-  el('shelfChoose').hidden=noting
+  el('shelfOpeners').hidden=noting
   el('shelfFoot').querySelector('p')!.hidden=noting
   el('shelfClear').hidden=noting||!shelf.books.length&&!shelf.lists.length
   for(const n of dialog!.querySelectorAll<HTMLElement>('[data-tab]'))n.ariaPressed=String(n.dataset.tab===tab)
@@ -325,11 +330,27 @@ function draw(){
   holder.scrollTop=kept
   drawIcons()
   if(lost&&active)focus(active)
-  if(step?.kind==='backup')unmount=mountBackup(body[0] as HTMLElement,{
-    close:()=>{if(steps.at(-1)?.kind==='backup')shelfBack()},
-    // İçe aktarılan raf kaydı cihazdaki kopyalarla yeniden eşitlenir.
-    changed:()=>void reconcile()
-  })
+  if(step?.kind==='backup'){
+    mounted=step
+    unmount=mountBackup(body[0] as HTMLElement,{
+      close:()=>{if(steps.at(-1)?.kind==='backup')shelfBack()},
+      // İçe aktarılan raf kaydı cihazdaki kopyalarla yeniden eşitlenir.
+      changed:()=>void reconcile()
+    })
+  }
+  if(step?.kind==='folder'){
+    mounted=step
+    let live=true
+    const dispose=mountFolder(body[0] as HTMLElement,async file=>{
+      // Geri, Escape veya kapatma sonrasında geç gelen dosya açılmaz.
+      if(!live||!dialog?.open)return
+      release()
+      dialog.close()
+      try{await api.open(file)}
+      catch{showShelf(api);status('Belge açılamadı. Dosyayı yeniden seç.')}
+    })
+    unmount=()=>{live=false;dispose()}
+  }
 }
 
 const readable=async(file:File)=>{

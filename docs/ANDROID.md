@@ -1,6 +1,6 @@
 # Kıta · Android
 
-[Güncel imzalı APK’yı indir](https://github.com/Anthriel01/Kita/releases/latest/download/Kita.apk). İlk açılışta Spotify bağlantısı seçilir. Telefon kendi başına çalışır. Bilgisayara veya PDF yüklemeye gerek yoktur. Kitaplar, bölümler ve müzik seçimleri uygulamadadır. PDF metni, kişisel liste dökümü ve ses dosyaları pakete girmez. Yerel belgeleri üstteki klasör düğmesiyle açabilirsin. Sistem dosya seçicisi yalnızca seçtiğin dosyayı paylaşır. [Okuyucu ve sınırları](READER.md).
+[Güncel imzalı APK’yı indir](https://github.com/Anthriel01/Kita/releases/latest/download/Kita.apk). İlk açılışta Spotify bağlantısı seçilir. Telefon kendi başına çalışır. Bilgisayara veya PDF yüklemeye gerek yoktur. Kitaplar, bölümler ve müzik seçimleri uygulamadadır. PDF metni, kişisel liste dökümü ve ses dosyaları pakete girmez. Yerel belgeleri üstteki klasör simgeli **Dosya aç** düğmesiyle açabilirsin. Sistem dosya seçicisi yalnızca seçtiğin dosyayı paylaşır. İstersen **Kitaplık → Klasörden aç** ile bir klasör seçebilirsin; Kıta yalnızca o klasörün doğrudan içindeki desteklenen dosyaları listeler, depolama izni istemez ve seçimi kalıcı olarak saklamaz. [Okuyucu ve sınırları](READER.md).
 
 ## Spotify App Remote
 

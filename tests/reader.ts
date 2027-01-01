@@ -2356,3 +2356,352 @@ scenario('Kaydırıcıdan başlayan dikey kaydırma kırpmayı değiştirmez; do
   assert.equal(await value(),tapped-1)
   await committed('klavye')
 },{width:412,height:880},true)
+
+// ---------------------------------------------------------------- Klasörden aç
+
+type Child={name:string,text?:string,size?:number,children?:Child[]}
+type Tree={picks:number,mode:string,walked:number,nested:number,got:string[],read:string[],
+  cancel:boolean,holdPick:boolean,holdFile:boolean,release:()=>void}
+const RIVER='IRMAK KIYISI '+SECRET+'.txt',LEAF='İnce yaprak '+SECRET+'.md',TABLE='tablo-'+SECRET+'.csv'
+const CHOSEN:Child[]=[
+  {name:TABLE,text:'a,b'},{name:RIVER,text:'ırmak metni '+SECRET},{name:LEAF,text:'# yaprak'},
+  {name:'.gizli-'+SECRET+'.txt'},{name:'program-'+SECRET+'.exe'},
+  {name:'alt-'+SECRET,children:[{name:'icerde-'+SECRET+'.txt'}]},{name:'dizin-'+SECRET+'.txt',children:[]}
+]
+/** Salt okunur klasör seçicisinin taklidi. `read` yalnızca içeriğine dokunulan dosyaları sayar. */
+const folder=(page:Page,children:Child[])=>page.evaluate(all=>{
+  const gates:(()=>void)[]=[]
+  const wait=(on:boolean)=>on?new Promise<void>(ok=>gates.push(ok)):Promise.resolve()
+  const log={picks:0,mode:'',walked:0,nested:0,got:[] as string[],read:[] as string[],
+    cancel:false,holdPick:false,holdFile:false,release:()=>gates.splice(0).forEach(ok=>ok())}
+  const tracked=(child:Child)=>{
+    const file=new File([child.text??''],child.name)
+    for(const method of ['arrayBuffer','slice','text','stream']){
+      const real=(file as any)[method].bind(file)
+      Object.defineProperty(file,method,{value:(...args:unknown[])=>{log.read.push(child.name);return real(...args)}})
+    }
+    if(child.size)Object.defineProperty(file,'size',{value:child.size})
+    return file
+  }
+  const deeper=()=>{log.nested++;throw Error('alt klasöre inildi')}
+  const handle=(child:Child)=>child.children?
+    {kind:'directory',name:child.name,values:deeper,entries:deeper,keys:deeper,getFileHandle:deeper,getDirectoryHandle:deeper}:
+    {kind:'file',name:child.name,getFile:async()=>{log.got.push(child.name);await wait(log.holdFile);return tracked(child)}}
+  Object.assign(window,{tree:log,showDirectoryPicker:async(options?:{mode?:string})=>{
+    log.picks++;log.mode=options?.mode??''
+    await wait(log.holdPick)
+    if(log.cancel)throw new DOMException('vazgeçildi','AbortError')
+    return {kind:'directory',name:'kok',values:async function*(){for(const child of all){log.walked++;yield handle(child)}}}
+  }})
+},children)
+const tree=<T>(page:Page,run:(t:Tree)=>T)=>page.evaluate('('+run+')(window.tree)') as Promise<T>
+const names=(page:Page)=>page.locator('#folderResults li:visible bdi').allTextContents()
+const fileRow=(page:Page,name:string)=>page.locator('#folderResults button').filter({hasText:name})
+async function folderStep(page:Page){
+  if(!await shelfOpen(page))await openShelf(page)
+  await page.click('#shelfFolderOpen')
+  await page.waitForSelector('#shelfFolder')
+}
+async function chooseFolder(page:Page,count:number){
+  await page.click('#folderPick')
+  await page.waitForFunction(n=>document.querySelectorAll('#folderResults li').length===n&&
+    document.querySelector('#shelfFolder [aria-busy=true]')===null,count)
+}
+const stored=(page:Page)=>page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()))
+/** Kitaplık üst düğmeleri ve klasör adımı görünür alana sığar. */
+async function fitsFolder(page:Page,selectors:string[]){
+  const bad=await page.evaluate(wanted=>{
+    const out=wanted.filter(selector=>{
+      const node=document.querySelector(selector)!
+      node.scrollIntoView({block:'nearest'})
+      const r=node.getBoundingClientRect()
+      return r.width<44||r.height<44||r.left<0||r.right>innerWidth+1||r.top<0||r.bottom>innerHeight+1
+    })
+    for(const id of ['docShelf','shelfBody']){
+      const holder=document.getElementById(id)!
+      if(holder.scrollWidth>holder.clientWidth+1)out.push('yatay taşma '+id)
+    }
+    return out
+  },selectors)
+  assert.deepEqual(bad,[])
+}
+
+for(const viewport of [{width:320,height:640},{width:900,height:760}])
+scenario(viewport.width+' pikselde Klasörden aç, Dosya aç’ın yanında ve adımı sığar',async page=>{
+  await folder(page,[...CHOSEN,{name:'uzunbirklasorbelgeadi'.repeat(8)+'.epub'}])
+  await openShelf(page)
+  await fitsFolder(page,['#shelfChoose','#shelfFolderOpen'])
+  assert.equal(await page.getByRole('button',{name:'Klasörden aç'}).count(),1)
+  const [file,dir]=await Promise.all(['#shelfChoose','#shelfFolderOpen'].map(id=>page.locator(id).boundingBox()))
+  assert(Math.abs(file!.y-dir!.y)<2,'düğmeler yan yana değil')
+  await folderStep(page)
+  assert.equal(await page.textContent('#shelfTitle'),'Klasörden aç')
+  await chooseFolder(page,4)
+  await fitsFolder(page,['#shelfBack','#shelfClose','#folderPick','#folderQuery','#folderType','#folderResults li:last-child button'])
+},viewport)
+
+scenario('Klasör adımı kendiliğinden seçici açmaz; Geri ve Escape klasör düğmesine döner',async page=>{
+  await folder(page,CHOSEN)
+  await openShelf(page)
+  for(const leave of [()=>page.click('#shelfBack'),()=>page.keyboard.press('Escape')]){
+    await folderStep(page)
+    assert.equal(await focused(page),'folderPick')
+    assert.equal(await page.locator('#shelfChoose').isVisible(),false)
+    assert.equal(await page.locator('#shelfTabRecent').isVisible(),false)
+    assert.equal(await page.locator('#shelfBack').isVisible(),true)
+    await leave()
+    assert.equal(await shelfOpen(page),true)
+    assert.equal(await page.locator('#shelfFolder').count(),0)
+    assert.equal(await focused(page),'shelfFolderOpen')
+  }
+  assert.equal(await tree(page,t=>t.picks),0)
+  // Not merkezinde iki açma düğmesi de yer kaplamaz.
+  await page.click('#shelfTabNotes')
+  assert.equal(await page.locator('#shelfFolderOpen').isVisible(),false)
+})
+
+scenario('Klasör yalnız doğrudan içindekileri listeler, Türkçe arar, süzer ve yalnız dokunulanı okur',async page=>{
+  await folder(page,CHOSEN)
+  await folderStep(page)
+  await chooseFolder(page,3)
+  assert.deepEqual(await names(page),[RIVER,LEAF,TABLE])
+  assert.deepEqual(await tree(page,t=>[t.picks,t.mode,t.nested,t.got,t.read]),[1,'read',0,[],[]])
+  for(const [words,found] of [['ırmak kıyısı',[RIVER]],['İNCE',[LEAF]],['irmak',[]],['',[RIVER,LEAF,TABLE]]] as const){
+    await page.fill('#folderQuery',words)
+    assert.deepEqual(await names(page),found,'arama: '+words)
+  }
+  await page.selectOption('#folderType','md')
+  assert.deepEqual(await names(page),[LEAF])
+  await page.selectOption('#folderType','')
+  assert.deepEqual(await names(page),[RIVER,LEAF,TABLE])
+  assert.deepEqual(await tree(page,t=>[t.got,t.read]),[[],[]])
+  assert.equal((await stored(page)).includes(SECRET),false,'listeleme bir şey kaydetti')
+
+  await fileRow(page,RIVER).click()
+  await shows(page,'ırmak metni')
+  assert.equal(await shelfOpen(page),false)
+  assert.deepEqual(await tree(page,t=>t.got),[RIVER])
+  assert.deepEqual([...new Set(await tree(page,t=>t.read))],[RIVER])
+  assert.deepEqual((await shelved(page)).map(b=>b.name),[RIVER])
+  const kept=await stored(page)
+  for(const name of [LEAF,TABLE,'gizli','program-','alt-','dizin-','kok'])assert.equal(kept.includes(name),false,'saklandı: '+name)
+  // Klasör tutamacı veya listesi için ayrı depo açılmaz.
+  assert.deepEqual((await page.evaluate(()=>indexedDB.databases())).map(d=>d.name).filter(n=>n!=='kita-shelf'),[])
+  await close(page)
+  await folderStep(page)
+  assert.equal(await page.locator('#folderResults li').count(),0,'klasör listesi saklanmış')
+  assert.equal(await tree(page,t=>t.picks),1)
+})
+
+scenario('Klasöre bakıp çıkmak ve seçiciden vazgeçmek eski geçmişi değiştirmez',async page=>{
+  await open(page,save('eski.epub',pack(epubParts(chapters('Bir','Iki','Uc')))))
+  await shows(page,'Bir')
+  await jump(page,2)
+  await close(page)
+  const before=await stored(page)
+  await folder(page,CHOSEN)
+  await folderStep(page)
+  await tree(page,t=>{t.cancel=true})
+  await page.click('#folderPick')
+  await page.waitForFunction(()=>document.querySelector('#folderPick')!.getAttribute('aria-disabled')==='false')
+  assert.equal(await page.textContent('#folderError'),'')
+  assert.equal(await page.locator('#folderResults li').count(),0)
+  await tree(page,t=>{t.cancel=false})
+  await chooseFolder(page,3)
+  await tree(page,t=>{t.cancel=true})
+  await page.click('#folderPick')
+  await page.waitForFunction(()=>document.querySelector('#folderPick')!.getAttribute('aria-disabled')==='false')
+  assert.deepEqual(await names(page),[RIVER,LEAF,TABLE],'vazgeçince önceki liste kayboldu')
+  await page.fill('#folderQuery','yaprak')
+  await page.click('#shelfBack')
+  assert.equal(await stored(page),before)
+  assert.deepEqual(await tree(page,t=>[t.got,t.read]),[[],[]])
+  await page.click('#docShelf .shelf-go')
+  await shows(page,'Iki');await at(page,2)
+})
+
+scenario('Geri, Escape veya kapatmadan sonra gelen klasör ve dosya açılmaz',async page=>{
+  await folder(page,CHOSEN)
+  const ways=[()=>page.click('#shelfBack'),()=>page.keyboard.press('Escape'),()=>page.click('#shelfClose')]
+  const nothing=async(label:string)=>{
+    await tree(page,t=>t.release())
+    await page.waitForTimeout(200)
+    assert.equal(await isOpen(page),false,label+': belge açıldı')
+    assert.equal(await page.locator('#folderResults li').count(),0,label+': eski liste geldi')
+    assert.deepEqual(await shelved(page),[],label)
+    assert.deepEqual(await tree(page,t=>t.read),[],label+': içerik okundu')
+  }
+  for(const leave of ways){
+    await tree(page,t=>{t.holdPick=true})
+    await folderStep(page)
+    await page.click('#folderPick')
+    await leave()
+    await folderStep(page)
+    await nothing('geç gelen klasör')
+    await tree(page,t=>{t.holdPick=false})
+
+    await tree(page,t=>{t.holdFile=true;t.got=[]})
+    await chooseFolder(page,3)
+    await fileRow(page,RIVER).click()
+    await page.waitForFunction(()=>(window as unknown as {tree:Tree}).tree.got.length===1)
+    await leave()
+    await folderStep(page)
+    await nothing('geç gelen dosya')
+    await tree(page,t=>{t.holdFile=false})
+    await page.click('#shelfBack')
+  }
+})
+
+scenario('Kitaplık arkada yeniden eşitlenince klasör adımı yeniden kurulmaz',async page=>{
+  await folder(page,CHOSEN)
+  await openShelf(page)
+  await page.click('#shelfClose')
+  await page.evaluate(()=>{
+    localStorage.setItem('shelf-v1',JSON.stringify({books:[{key:'reader-v1-'+'a'.repeat(64),name:'kopyasiz.txt',offline:true}],lists:[]}))
+  })
+  await page.evaluate(async()=>{
+    const dialog=document.getElementById('docShelf') as HTMLDialogElement
+    document.getElementById('readerShelf')!.click()
+    for(let i=0;i<1000&&!dialog.open;i++)await Promise.resolve()
+    document.getElementById('shelfFolderOpen')!.click()
+    ;(window as any).mounted=document.getElementById('folderPick')
+  })
+  await page.waitForFunction(()=>!localStorage.getItem('shelf-v1')!.includes('"offline":true'))
+  await page.waitForTimeout(100)
+  assert.equal(await page.evaluate(()=>(window as any).mounted===document.getElementById('folderPick')),true)
+  assert.equal(await tree(page,t=>t.picks),0)
+})
+
+scenario('Klasör sınırları: 5.000 öğe, 1.000 belge ve 80 MB açma sınırı',async page=>{
+  const many=(count:number,extension:string)=>Array.from({length:count},(_,i)=>({name:'belge'+i+'.'+extension}))
+  for(const [children,count,walked] of [[many(1200,'txt'),1000,1001],[[...many(5000,'exe'),{name:'sonda.txt'}],0,5001]] as const){
+    await folder(page,[...children])
+    await folderStep(page)
+    await chooseFolder(page,count)
+    assert.equal(await page.locator('#folderTruncated').isVisible(),true)
+    assert.equal(await tree(page,t=>t.walked),walked)
+    assert.deepEqual(await tree(page,t=>[t.got,t.read]),[[],[]])
+    await page.click('#shelfBack')
+  }
+  await folder(page,[{name:'dev.pdf',size:81*1024*1024}])
+  await folderStep(page)
+  await chooseFolder(page,1)
+  assert.equal(await page.locator('#folderTruncated').isVisible(),false)
+  await fileRow(page,'dev.pdf').click()
+  await page.locator('#folderError').filter({hasText:'80 MB'}).waitFor()
+  assert.equal(await isOpen(page),false)
+  assert.deepEqual(await tree(page,t=>t.read),[])
+  assert.deepEqual(await shelved(page),[])
+})
+
+scenario('Klasör seçemeyen tarayıcı bunu söyler ve kendiliğinden dosya seçtirmez',async page=>{
+  await page.evaluate(()=>{(window as any).showDirectoryPicker=undefined})
+  let choosers=0
+  page.on('filechooser',()=>{choosers++})
+  await folderStep(page)
+  assert.equal(await page.locator('#folderUnsupported').isVisible(),true)
+  assert.equal(await page.locator('#folderPick').isVisible(),false)
+  assert.equal(await focused(page),'shelfTitle')
+  await page.keyboard.press('Escape')
+  assert.equal(await shelfOpen(page),true)
+  assert.equal(await page.locator('#shelfFolder').count(),0)
+  assert.equal(choosers,0)
+},{width:320,height:640})
+
+type Native={calls:string[],cancel:boolean,fail:boolean,holdPick:boolean,holdFile:boolean,release:()=>void}
+const native=<T>(page:Page,run:(n:Native)=>T)=>page.evaluate('('+run+')(window.native)') as Promise<T>
+const called=(page:Page,text:string)=>page.waitForFunction(v=>(window as unknown as {native:Native}).native.calls.includes(v),text)
+
+scenario('Android klasör akışı dosyayı okur, oturumu kapatır; hata, vazgeçme ve Geri güvenlidir',async page=>{
+  await android(page,save('android-klasor-disi.txt','başka belge'))
+  const name='android-'+SECRET+'.txt',body=Buffer.from('android klasör belgesi '+SECRET)
+  await page.evaluate(({name,data,size})=>{
+    const gates:(()=>void)[]=[]
+    const wait=(on:boolean)=>on?new Promise<void>(ok=>gates.push(ok)):Promise.resolve()
+    const log={calls:[] as string[],cancel:false,fail:false,holdPick:false,holdFile:false,release:()=>gates.splice(0).forEach(ok=>ok())}
+    let session=0
+    Object.assign(window,{native:log})
+    Object.assign((window as any).Capacitor.Plugins.Documents,{
+      pickFolder:async()=>{
+        log.calls.push('pickFolder')
+        await wait(log.holdPick)
+        if(log.cancel)return {}
+        return {session:'s'+ ++session,truncated:false,entries:[
+          {id:'1',name,size},{id:'2',name:'buyuk.pdf',size:81*1024*1024},{id:'3',name:'ikinci.md',size:null},{id:'4',name:'.gizli.txt',size:1}]}
+      },
+      openFolderFile:async(at:{session:string,id:string})=>{
+        log.calls.push('openFolderFile '+at.session+' '+at.id)
+        await wait(log.holdFile)
+        if(log.fail)throw Error('Klasör artık açık değil. Yeniden seç.')
+        return {id:'f'+at.session,name,size}
+      },
+      closeFolder:async(at:{session:string})=>{log.calls.push('closeFolder '+at.session)},
+      read:async(at:{id:string})=>{log.calls.push('read '+at.id);return {data}},
+      close:async(at:{id:string})=>{log.calls.push('close '+at.id)}
+    })
+  },{name,data:body.toString('base64'),size:body.length})
+  const back=()=>shell(page,s=>s.back())
+  const calls=()=>native(page,n=>n.calls.splice(0))
+  const leftStep=()=>page.waitForSelector('#shelfFolder',{state:'detached'})
+
+  await folderStep(page)
+  await claimed(page,true)
+  await back();await leftStep()
+  assert.equal(await shelfOpen(page),true)
+  assert.deepEqual(await calls(),[])
+
+  await folderStep(page)
+  await chooseFolder(page,3)
+  await fileRow(page,'buyuk.pdf').click()
+  await page.locator('#folderError').filter({hasText:'80 MB'}).waitFor()
+  assert.deepEqual(await calls(),['pickFolder'])
+  await fileRow(page,name).click()
+  await shows(page,'android klasör belgesi')
+  await called(page,'closeFolder s1')
+  assert.deepEqual(await calls(),['openFolderFile s1 1','read fs1','close fs1','closeFolder s1'])
+  assert.equal(await shelfOpen(page),false)
+  assert.deepEqual((await shelved(page)).map(b=>b.name),[name])
+  await back()
+  await claimed(page,false)
+
+  // Vazgeçme: liste ve hata yok, kapatılacak oturum yok.
+  await folderStep(page)
+  await native(page,n=>{n.cancel=true})
+  await page.click('#folderPick')
+  await page.waitForFunction(()=>document.querySelector('#folderPick')!.getAttribute('aria-disabled')==='false')
+  assert.equal(await page.locator('#folderResults li').count(),0)
+  assert.equal(await page.textContent('#folderError'),'')
+  assert.deepEqual(await calls(),['pickFolder'])
+
+  // Açma hatası görünür; Geri oturumu kapatır.
+  await native(page,n=>{n.cancel=false;n.fail=true})
+  await chooseFolder(page,3)
+  await fileRow(page,name).click()
+  await page.locator('#folderError').filter({hasText:'artık açık değil'}).waitFor()
+  assert.equal(await isOpen(page),false)
+  await back();await leftStep()
+  await called(page,'closeFolder s2')
+  assert.deepEqual(await calls(),['pickFolder','openFolderFile s2 1','closeFolder s2'])
+
+  // Dosya hazırlanırken Geri: tutamaç okunmadan kapatılır, belge açılmaz.
+  await native(page,n=>{n.fail=false;n.holdFile=true})
+  await folderStep(page)
+  await chooseFolder(page,3)
+  await fileRow(page,name).click()
+  await called(page,'openFolderFile s3 1')
+  await back();await leftStep()
+  await native(page,n=>n.release())
+  await called(page,'close fs3')
+  assert.deepEqual(await calls(),['pickFolder','openFolderFile s3 1','closeFolder s3','close fs3'])
+  assert.equal(await isOpen(page),false)
+
+  // Seçici dönmeden kitaplık kapanırsa gelen oturum hemen bırakılır.
+  await native(page,n=>{n.holdFile=false;n.holdPick=true})
+  await folderStep(page)
+  await page.click('#folderPick')
+  await page.click('#shelfClose')
+  await native(page,n=>n.release())
+  await called(page,'closeFolder s4')
+  assert.deepEqual(await calls(),['pickFolder','closeFolder s4'])
+  assert.equal(await isOpen(page),false)
+},{width:320,height:700})

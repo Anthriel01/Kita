@@ -1,5 +1,13 @@
 # Kıta ilerleme kaydı
 
+## 1.6.0 (versionCode 8)
+
+- **Kitaplık → Klasörden aç** (Dosya aç’ın yanında): kullanıcının seçtiği klasörün yalnızca doğrudan içindeki desteklenen dosyalar. Türkçe ad araması, tür süzgeci; en fazla 1.000 belge / 5.000 öğe, açma sınırı 80 MB. Yalnızca dokunulan dosya okunur. Kıta klasör iznini kalıcı hale getirmez. Klasör yolu ve liste kaydedilmez. Alt klasöre inilmez, kendiliğinden tarama yok. Okuma ekranı değişmedi.
+- Masaüstünde salt okunur File System Access, Android’de `Documents.pickFolder` / `openFolderFile` / `closeFolder`.
+- Kod: `app/folder-store.ts`, `app/reader-folder.ts`, `app/reader-folder.css`; `app/reader-shelf.ts`, `app/reader-shelf.css`, `tools/reader-build.ts`; Android tarafı `android/app/src/main/java/com/anthriel/kita/`.
+- Tip denetimi, 135 birim ve paket testi, 80 okuyucu senaryosu ve ana arayüz kontrolleri geçti. Klasör seçicileri (masaüstü ve Android) sentetik taklitlerle denendi; 320 px ve masaüstü görüntüleri gözle kontrol edildi (`.private/ui-1.6/`).
+- 11 Kotlin testi geçti. İmzalı APK Android 15 emülatöründe 1.5.0 üzerine kuruldu. Favori, sayfa konumu, ayraç ve not sayısı korundu. Temiz kurulumda sistem seçicisiyle alt klasör ve gizli dosyaların dışarıda kaldığı, ad ve tür filtreleri, seçimi iptal etme, boş klasör, PDF açma ve Geri denendi. Yalnızca açılan PDF geçmişe eklendi. Fiziksel telefon ve gerçek masaüstü klasör seçicisi denenmedi.
+
 ## 1.5.0 (versionCode 7)
 
 - Uzun metinde spoiler sınırı sayfa sonundan görülen son satıra indi (EPUB, TXT, kaynak kodu, Markdown, HTML, DOCX, ODT, PPTX). Sayfa içi vurgu, eşleşme gezintisi ve belge araması aynı sınırı kullanır. Aramanın kendi kaydırması kalınan yeri değiştirmez. Tek sayfalık metinlerde de **Belgede ara** çıkar. PDF, CSV, TSV ve XLSX sayfa düzeyinde kaldı.
@@ -56,7 +64,7 @@ Okuma ekranı sadeleştirildi; yeni özellik yok.
 Bu listedeki içindekiler ve son okunanlar rafı 1.3.0 ile eklendi.
 
 1. Ayraç ve notları dışa/içe aktarma ile tek yerden notlarda arama 1.4.0 ile eklendi.
-2. Klasör taraması, istenirse ayrı ve isteğe bağlı. (İçindekiler ve açılan belgeler rafı 1.3.0’da eklendi.)
+2. Klasör listeleme, ayrı ve isteğe bağlı **Klasörden aç** adımı olarak 1.6.0 ile eklendi. (İçindekiler ve açılan belgeler rafı 1.3.0’da eklendi.)
 3. Alıntı ve vurgu 1.4.0, uzun “sayfalarda” spoiler sınırını görülen satıra indirme 1.5.0 ile eklendi.
 4. Taranmış PDF için kenar kırpma ve çift sayfa bölme 1.5.0 ile eklendi.
 

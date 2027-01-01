@@ -1,6 +1,6 @@
 # Dosya okuyucu
 
-**Klasör** düğmesi bir dosya seçer. Masaüstünde Ctrl+O veya sürükleyip bırakma da çalışır. Android’de desteklenen türleri başka uygulamalardan **Birlikte aç** ile gönderebilirsin. Dosya sağlayıcısının tür bildirimine göre seçenek değişebilir. Örneğin Markdown dosyasını dosya yöneticisi tanımazsa Kıta içinden seç.
+Klasör simgeli **Dosya aç** düğmesi tek bir dosya seçer. Masaüstünde Ctrl+O veya sürükleyip bırakma da çalışır. Android’de desteklenen türleri başka uygulamalardan **Birlikte aç** ile gönderebilirsin. Dosya sağlayıcısının tür bildirimine göre seçenek değişebilir. Örneğin Markdown dosyasını dosya yöneticisi tanımazsa Kıta içinden seç. Bir klasörün içinden seçmek için [Klasörden aç](#klasörden-aç).
 
 ## Gezinme
 
@@ -77,11 +77,23 @@ Diğer türlerde seçenek görünmez. Yer imi veya başlık yoksa bunu söyler.
 
 ## Kitaplık
 
-Ana ekranda **Kitaplık**. Yalnızca Kıta’da başarıyla açılan belgeler görünür: **Son okunanlar**, **Favoriler**, **Listeler** ve **Notlar**. Klasör taraması yoktur.
+Ana ekranda **Kitaplık**. Rafta yalnızca Kıta’da başarıyla açılan belgeler görünür: **Son okunanlar**, **Favoriler**, **Listeler** ve **Notlar**. Klasör kendiliğinden taranmaz; [Klasörden aç](#klasörden-aç) ayrı ve isteğe bağlıdır.
 
 - Son açılan dosya uygulama açık kaldığı sürece bellekten açılır. Diğerleri için dosyayı yeniden seçersin veya belge seçeneklerinden **Bu cihazda çevrimdışı sakla** ile bir kopya tutarsın. Kopya yalnızca sen isteyince saklanır ve silinebilir.
 - Kaldığın yer, notlar ve alıntılar dosyanın içeriğinden tanınır; aynı dosyayı yeniden seçmek yeterlidir.
 - **Raftan kaldır**, **Geçmişi temizle** ve çevrimdışı kopyayı silmek okuma konumlarını, ayraçları, notları ve alıntıları silmez. Onlar belge menüsündeki **Kayıtlı konumu unut** ile silinir.
+
+## Klasörden aç
+
+**Kitaplık → Klasörden aç** (**Dosya aç**’ın yanında). Adımı açmak hiçbir şeyi taramaz; sistemin klasör seçicisi yalnızca sen **Klasör seç** düğmesine dokununca açılır.
+
+- Yalnızca seçtiğin klasörün **doğrudan içindeki** desteklenen dosyalar listelenir. Alt klasörlere girilmez; noktayla başlayan gizli dosyalar gösterilmez.
+- En fazla 1.000 desteklenen dosya listelenir ve en fazla 5.000 öğe incelenir.
+- Liste ada göre Türkçe harf kurallarıyla (İ/i, I/ı) aranır ve dosya türüne göre süzülür.
+- Yalnızca dokunduğun dosyanın içeriği okunur. Açma sınırı 80 MB.
+- Klasör izni, klasör yolu ve dosya listesi kaydedilmez. **Geri**, Escape veya kitaplığı kapatmak listeyi bırakır; sonraki sefer klasörü yeniden seçersin. Rafa yalnızca açtığın belge girer.
+- Masaüstünde tarayıcının klasör erişimi desteği gerekir (güncel Edge veya Chrome) ve yalnızca okuma izni istenir. Destek yoksa **Dosya aç** kullan.
+- Android’de sistem klasör seçicisi kullanılır; depolama izni istenmez. Android 11 ve sonrasında sistem, depolama kökü ve İndirilenler gibi bazı klasörlerin seçilmesine izin vermeyebilir.
 
 ## Ayraçlar ve notlar
 
@@ -146,5 +158,7 @@ Konum, ayraçlar, notlar ve alıntılar dosyanın boyutu ile başından ve sonun
 Kitaplık için açılan belgenin adı, boyutu, türü, sayfa sayısı ve son açılış zamanı ile senin favori ve liste seçimlerin de aynı yerde tutulur. Çevrimdışı kopyayı o oturumda en son açtığın belge için oluşturabilirsin. Kopya cihazda kalır ve uygulama tarafından ayrıca şifrelenmez. Depolama alanı daraldığında tarayıcı kopyayı silebilir. Özgün dosyayı sakla.
 
 Belge menüsündeki **Kayıtlı konumu unut** açık dosyanın konumunu ve PDF sayfa düzenini siler. Ayraç veya alıntı varsa önce sorar: yalnızca konumu unutabilir ya da ayraç, not ve alıntıları da silebilirsin. Unutulan konum o açılışta yeniden kaydedilmez.
+
+**Klasörden aç** seçtiğin klasördeki adları yalnızca ekranda listelemek için bellekte tutar; kaydetmez ve göndermez.
 
 Dosya içeriği, dosya adı, arama sözcükleri, notlar, etiketler ve alıntılar sunucuya, sohbet bağlantısına veya müzik uygulamalarına iletilmez. Belge araması cihazda çalışır ve bağlantı açmaz. PDF eşlemesini açarsan seçili kitabın numarası ve eşleşen sayfa, müziği yönetmek için PC’de Kıta’nın yerel sunucusuna, Android’de uygulamanın yerel oynatıcısına aktarılır.
