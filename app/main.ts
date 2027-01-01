@@ -494,13 +494,14 @@ function initDocuments(host:import('./reader.ts').ReaderHost){
     }
     return module
   }
-  async function open(file:File,ticket=++opening){
+  type Target=import('./reader.ts').Target
+  async function open(file:File,ticket=++opening,target?:Target){
     const reader=await load()
     if(ticket!==opening)return
     if(panel.open)panel.close()
     if(shelf.open)shelf.close()
     stopVoice()
-    await reader.openDocument(file,host)
+    await reader.openDocument(file,host,target)
   }
   async function showShelf(){
     const ticket=opening
@@ -508,9 +509,9 @@ function initDocuments(host:import('./reader.ts').ReaderHost){
     // Yüklenirken başka bir belge istendiyse kitaplık onun önüne geçmez.
     if(ticket!==opening||viewer.open)return
     if(panel.open)panel.close()
-    reader.showShelf({choose,open:file=>open(file)})
+    reader.showShelf({choose,open:(file,target)=>open(file,undefined,target)})
   }
-  async function receive(pick:boolean){
+  async function receive(pick:boolean,target?:Target){
     if(!docs)return
     const item=await (pick?docs.pick():docs.pending())
     if(!('id' in item))return
@@ -526,13 +527,23 @@ function initDocuments(host:import('./reader.ts').ReaderHost){
         chunks.push(new Blob([bytes]))
         offset+=bytes.length
       }
-      await open(new File(chunks,name),ticket)
+      await open(new File(chunks,name),ticket,target)
     }finally{await docs.close({id})}
   }
-  const choose=()=>{if(mobile&&docs)void receive(true).catch(report);else input.click()}
-  $('readerOpen').onclick=$('docOpen').onclick=choose
+  // `target`: not merkezinden istenen kayıt. Yalnızca bu seçime bağlıdır; vazgeçilirse unutulur.
+  let wanted:Target|undefined
+  const choose=(target?:Target)=>{
+    if(mobile&&docs)void receive(true,target).catch(report)
+    else{wanted=target;input.click()}
+  }
+  $('readerOpen').onclick=$('docOpen').onclick=()=>choose()
   $('readerShelf').onclick=()=>void showShelf().catch(report)
-  input.onchange=()=>{const f=input.files?.[0];input.value='';if(f)void open(f).catch(report)}
+  input.oncancel=()=>{wanted=undefined}
+  input.onchange=()=>{
+    const f=input.files?.[0],target=wanted
+    wanted=undefined;input.value=''
+    if(f)void open(f,undefined,target).catch(report)
+  }
   window.addEventListener('keydown',e=>{
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='o'){e.preventDefault();choose()}
   })

@@ -1,5 +1,16 @@
 # Kıta ilerleme kaydı
 
+## 1.4.0 (versionCode 6)
+
+- Alıntı ve vurgu: metin seçince dört renk, vurgusuz alıntı veya not. PDF’de metin görünümü. Kayıt `quotes-v1-<özet>`; `reader-v1-…` şeması değişmedi.
+- Not merkezi: **Kitaplık → Notlar**. Bütün belgelerin ayraç notları, alıntıları ve vurguları; Türkçe arama, belge ve tür süzgeci. Rafta olmayan belge isimsiz görünür. Kayda gitmek göz atmadır.
+- Yedekleme: **Kitaplık → Yedekleme**. Şifresiz JSON; belge adı yalnızca istenirse; içe aktarma yalnız ekler, çakışmada cihazdaki hali kalır. Android’de sistem dosya seçicisi (`BackupTransfer.kt`).
+- Ayraç paneli belgenin alıntılarını listeler. Unutma onayı alıntıları da sayar; raftan kaldırma ve geçmiş temizleme korur.
+- Okuma alanına yeni kalıcı düğme eklenmedi.
+- Kod: `app/quote-store.ts`, `app/reader-quotes.ts`, `app/backup-store.ts`, `app/reader-backup.ts`, `app/notebook-store.ts`, `app/reader-notebook.ts`; `app/reader.ts`, `app/reader-shelf.ts`, `app/main.ts`, `app/formats.ts`.
+- 84 birim ve paket testi, ana arayüz senaryoları, 60 okuyucu senaryosu, tip denetimi ve mobil paketleme geçti. Sentetik içerikle 320 px ve masaüstü görüntüleri gözle kontrol edildi (`.private/ui-1.4/`).
+- İmzalı APK Android 15 emülatöründe 1.3.0 üzerine kuruldu. Çevrimdışı PDF, sayfa, favori, ayraç ve parçaya bağlı not korundu. Dokunarak Markdown vurgusu ve PDF metninden alıntı kaydedildi. Sistem dosya seçicisiyle alınan yedekte belge adı ve yolu yoktu. Silinen test vurgusu geri geldi, ikinci içe aktarma önizlemesinde yeni kayıt çıkmadı. Fiziksel telefon denenmedi.
+
 ## 1.3.0 (versionCode 5)
 
 - Odaklı okuma: metne tek dokunuş çubukları gizler ve getirir. Çubukların yeri iç boşlukla tutulur; metin ve kaydırma konumu oynamaz. Escape ve Android geri sırası: panel, odak, belge. Sistem çubukları ve tarayıcı penceresi kalır.
@@ -35,9 +46,9 @@ Okuma ekranı sadeleştirildi; yeni özellik yok.
 
 Bu listedeki içindekiler ve son okunanlar rafı 1.3.0 ile eklendi.
 
-1. Ayraç ve notları dışa/içe aktarma (cihaz değişince kayıp olmasın) ve tek yerden notlarda arama.
+1. Ayraç ve notları dışa/içe aktarma ile tek yerden notlarda arama 1.4.0 ile eklendi.
 2. Klasör taraması, istenirse ayrı ve isteğe bağlı. (İçindekiler ve açılan belgeler rafı 1.3.0’da eklendi.)
-3. Sayfa yerine paragraf alıntısı ve vurgu; EPUB/TXT gibi uzun “sayfalarda” spoiler sınırını kaydırma konumuna indirme.
+3. Alıntı ve vurgu 1.4.0 ile eklendi. EPUB/TXT gibi uzun “sayfalarda” spoiler sınırını kaydırma konumuna indirme açık.
 4. Taranmış PDF için kenar kırpma ve çift sayfa bölme (basılı sayfa eşlemesi ayrı saklanarak).
 
 ## 1.1.0

@@ -89,6 +89,20 @@ body:has(#viewer[open]){overflow:hidden}
 #docEditor label input{width:18px;height:18px;flex:none}
 #docEditor small{font-size:13px;color:var(--muted)}
 #docEditDelete{margin-right:auto}
+@media(max-height:700px){#viewer:has(#docQuotes:not([hidden])) #docTrail{display:none}}
+#docMarks>strong{flex-basis:100%;font-size:13px;font-weight:600;color:var(--muted);margin-top:4px}
+#viewer #docMarks>.record{flex-basis:100%;min-width:0;padding:8px 12px;border:1px solid var(--line)}
+.record{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:3px;width:100%;text-align:left;font-size:14px;overflow-wrap:anywhere}
+.record>*{max-width:100%}
+.record-head{font-weight:600}
+.record-head::before{content:'';display:inline-block;width:9px;height:9px;margin-right:7px;border-radius:50%;border:1px solid var(--muted)}
+.record[data-kind=note] .record-head::before{border-radius:2px;background:var(--gold);border-color:var(--gold)}
+.record[data-color=yellow] .record-head::before{background:#f2c94c;border-color:#f2c94c}
+.record[data-color=green] .record-head::before{background:#6fbf73;border-color:#6fbf73}
+.record[data-color=blue] .record-head::before{background:#5aa9e6;border-color:#5aa9e6}
+.record[data-color=pink] .record-head::before{background:#e77fa8;border-color:#e77fa8}
+.record-quote{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;white-space:pre-line;font-family:Georgia,"Times New Roman",serif;line-height:1.45}
+.record small{display:block;color:var(--muted);font-size:13px;white-space:pre-line}
 #viewer[data-font=sans] #docPage{font-family:"Segoe UI",system-ui,sans-serif}
 #viewer[data-font=mono] #docPage{font-family:ui-monospace,Consolas,"Courier New",monospace}
 #viewer[data-leading=tight] #docPage{line-height:1.5}

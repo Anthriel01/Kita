@@ -17,6 +17,8 @@ export type DocumentSource={
   dispose():void
 }
 const noop=()=>{}
+/** Belgeden gelmeyen uyarı metinleri. Öğe kimliğiyle tutulur; belge içeriği bu işareti taklit edemez. */
+export const placeholders=new WeakSet<Element>()
 export const extension=(file:File)=>file.name.split('.').pop()!.toLowerCase()
 const codes='txt log json xml js mjs cjs jsx ts tsx py java kt kts c h cpp hpp cc cs go rs rb php swift sh bat ps1 sql css scss less yaml yml toml ini cfg conf gradle lua dart r vue svelte tex rst'.split(' ')
 function prose(text:string,kind:string){
@@ -142,6 +144,7 @@ async function pdf(file:File):Promise<DocumentSource>{
           const {items}=await page.getTextContent(),full=words(items),marks=targets.get(i)
           const article=prose(full||'Bu sayfada seçilebilir metin yok. PDF görünümüne dönebilirsin.','txt')
           if(full&&marks)markText(article.firstElementChild!,items,marks)
+          if(!full)placeholders.add(article)
           return article
         }
         const base=page.getViewport({scale:1})

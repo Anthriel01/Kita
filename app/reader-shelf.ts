@@ -5,19 +5,29 @@ import {
   type Book,type Shelf
 } from './shelf-store.ts'
 import {icon,drawIcons,fileIcon} from './reader-icons.ts'
+import {createNotebook} from './reader-notebook.ts'
+import {mountBackup} from './reader-backup.ts'
+import {readQuotes} from './quote-store.ts'
+import type {Target} from './notebook-store.ts'
 
-type Api={choose:()=>void,open:(file:File)=>Promise<void>}
-type Tab='recent'|'favorites'|'lists'
+type Api={choose:(target?:Target)=>void,open:(file:File,target?:Target)=>Promise<void>}
+type Tab='recent'|'favorites'|'lists'|'notes'
 /** Dahili açık adım. `from`: geri dönünce odağın gideceği denetim. */
 type Step={from:string}&(
-  {kind:'book',key:string}|{kind:'remove',key:string}|{kind:'reselect',key:string,why:string}|
-  {kind:'list',id:string}|{kind:'drop-list',id:string}|{kind:'clear'})
+  {kind:'book',key:string}|{kind:'remove',key:string}|
+  /** `note`: not merkezinden istenen kayıt; belge rafta olmayabilir. */
+  {kind:'reselect',key:string,why:string,note?:{target:Target,label:string}}|
+  {kind:'list',id:string}|{kind:'drop-list',id:string}|{kind:'clear'}|{kind:'backup'})
 type Without<T>=T extends unknown?Omit<T,'from'>:never
 
 let api:Api,dialog:HTMLDialogElement|undefined,tab:Tab='recent',steps:Step[]=[]
 // Son açılan belge yalnızca bu oturumda, bellekte tutulur.
 let memory:{key:string,file:File}|undefined
 let ticket=0,busy=false,saving=''
+// Yedekleme görünümü açıkken dolu; görünümden her çıkışta çağrılır.
+let unmount:(()=>void)|undefined
+const release=()=>{const done=unmount;unmount=undefined;done?.()}
+const notebook=createNotebook((target,label)=>void resume(target.key,{target,label}))
 
 const load=():Shelf=>{try{return parseShelf(localStorage.getItem(SHELF_KEY))}catch{return parseShelf(null)}}
 function change(edit:(shelf:Shelf)=>void){
@@ -64,6 +74,8 @@ export function showShelf(next:Api):void{
   api=next
   if(dialog!==node){dialog=node;build(node)}
   tab='recent';steps=[];busy=false;ticket++
+  release()
+  notebook.reset()
   status('')
   draw()
   if(!node.open)node.showModal()
@@ -117,7 +129,7 @@ function build(root:HTMLDialogElement){
     node('div',{id:'shelfTop'},
       button('choose','Dosya aç',()=>{root.close();api.choose()},{id:'shelfChoose',autofocus:true},'folder-open'),
       node('div',{className:'shelf-tabs',role:'group',ariaLabel:'Kitaplık bölümü'},
-        ...([['recent','shelfTabRecent','Son okunanlar'],['favorites','shelfTabFavorites','Favoriler'],['lists','shelfTabLists','Listeler']] as const)
+        ...([['recent','shelfTabRecent','Son okunanlar'],['favorites','shelfTabFavorites','Favoriler'],['lists','shelfTabLists','Listeler'],['notes','shelfTabNotes','Notlar']] as const)
           .map(([value,id,label])=>{
             const made=button(id,label,()=>{tab=value;status('');draw()},{id})
             made.dataset.tab=value
@@ -127,6 +139,7 @@ function build(root:HTMLDialogElement){
     node('div',{id:'shelfBody'}),
     node('div',{id:'shelfFoot'},
       node('p',{},'Yalnızca Kıta’da açtığın belgeler görünür. Klasör taranmaz; adlar bu cihazda kalır.'),
+      button('backup','Yedekleme',()=>push({kind:'backup'}),{id:'shelfBackupOpen'},'archive'),
       button('clear','Geçmişi temizle',()=>push({kind:'clear'}),{id:'shelfClear'})))
   root.addEventListener('keydown',e=>{
     // Ana ekranın ok kısayolları kitaplığın arkasında sayfa çevirmesin.
@@ -136,14 +149,15 @@ function build(root:HTMLDialogElement){
     shelfBack()
   })
   root.addEventListener('cancel',e=>{e.preventDefault();shelfBack()})
-  root.addEventListener('close',()=>{if(!root.open){steps=[];busy=false;ticket++}})
+  root.addEventListener('close',()=>{if(!root.open){steps=[];busy=false;ticket++;release()}})
 }
 
 const extensionOf=(name:string)=>name.split('.').pop()!.toLowerCase()
 function summary(book:Book){
   let raw:string|null=null
   try{raw=localStorage.getItem(book.key)}catch{}
-  return position(raw,book.count)
+  const quoted=readQuotes(book.key).length
+  return position(raw,book.count)+(quoted?' · '+quoted+' alıntı':'')
 }
 const where=(book:Book)=>memory?.key===book.key?'Bu oturumda hazır':book.offline?'Bu cihazda saklı':'Devam için yeniden seçilir'
 
@@ -227,6 +241,7 @@ const accept=(label:string,action:()=>void)=>button('confirm',label,action,{id:'
 function content(shelf:Shelf,step:Step|undefined):[string,Node[]]{
   const books=[...shelf.books].sort((a,b)=>b.opened-a.opened)
   if(!step){
+    if(tab==='notes')return ['Kitaplık',notebook.refresh(shelf)]
     if(tab==='recent')return ['Kitaplık',[rows(books,'Henüz belge yok. Kıta’da açtığın dosyalar burada görünür.')]]
     if(tab==='favorites')return ['Kitaplık',[rows(books.filter(b=>b.favorite),'Favori yok. Bir belgenin yıldızına dokun.')]]
     const lists=shelf.lists.map(list=>node('li',{className:'shelf-item'},
@@ -255,14 +270,23 @@ function content(shelf:Shelf,step:Step|undefined):[string,Node[]]{
     const all=button('confirm-all','Listeleri de sil',()=>void clear(true),{id:'shelfConfirmAll',className:'shelf-danger'})
     return ['Geçmişi temizle',[
       node('p',{},'Raftaki belge adları, favoriler, liste üyelikleri ve çevrimdışı kopyalar silinir.'),
-      node('p',{},'Okuma konumları, ayraçlar ve notlar durur. Onları belge açıkken belge menüsünden silebilirsin.'),
+      node('p',{},'Okuma konumları, ayraçlar, notlar ve alıntılar durur. Onları belge açıkken belge menüsünden silebilirsin.'),
       accept('Geçmişi temizle',()=>void clear(false)),...shelf.lists.length?[all]:[],cancel()]]
+  }
+  if(step.kind==='backup')return ['Yedekleme',[node('div',{id:'shelfBackup'})]]
+  if(step.kind==='reselect'&&step.note){
+    const {target,label}=step.note
+    return ['Belgeyi seç',[
+      node('p',{className:'shelf-title'},node('bdi',{},label)),
+      node('p',{},step.why),
+      node('p',{},'Sayfa '+(target.page+1)+' kaydına yalnızca bu belgenin kendisinde göz atılır; dosya içeriğinden tanınır. Başka bir dosya seçersen o, kendi kaldığın yerinde açılır.'),
+      button('reselect','Dosyayı seç',()=>{dialog!.close();api.choose(target)},{id:'shelfReselect'},'folder-open'),cancel()]]
   }
   const book=shelf.books.find(b=>b.key===step.key)!
   if(step.kind==='book')return ['Belge seçenekleri',bookStep(book,shelf)]
   if(step.kind==='remove')return ['Raftan kaldır',[
     node('p',{},node('bdi',{},book.name),' raftan kaldırılacak. Favori, liste üyeliği ve varsa çevrimdışı kopya silinir.'),
-    node('p',{},'Okuma konumu, ayraçlar ve notlar durur.'),
+    node('p',{},'Okuma konumu, ayraçlar, notlar ve alıntılar durur.'),
     accept('Raftan kaldır',()=>void remove(book.key)),cancel()]]
   return ['Yeniden seç',[
     node('p',{className:'shelf-title'},node('bdi',{},book.name)),
@@ -273,16 +297,25 @@ function content(shelf:Shelf,step:Step|undefined):[string,Node[]]{
 
 function draw(){
   const shelf=load()
-  // Kaybolan belge veya listeye ait adımlar düşer.
-  steps=steps.filter(s=>'key' in s?shelf.books.some(b=>b.key===s.key):'id' in s?shelf.lists.some(l=>l.id===s.id):true)
+  // Kaybolan belge veya listeye ait adımlar düşer. Not kaydının belgesi rafta olmayabilir.
+  steps=steps.filter(s=>s.kind==='reselect'&&s.note?true:
+    'key' in s?shelf.books.some(b=>b.key===s.key):'id' in s?shelf.lists.some(l=>l.id===s.id):true)
   const step=steps.at(-1),active=(document.activeElement as HTMLElement|null)?.dataset.focus
+  // Açık yedekleme görünümü yeniden kurulmaz; içindeki adım ve ileti kalır.
+  if(step?.kind==='backup'&&unmount)return
+  release()
   const [title,body]=content(shelf,step)
   el('shelfTitle').textContent=title
   el('shelfTitle').dataset.focus='title'
-  el('shelfBack').hidden=!step
+  // Yedekleme görünümü kendi Geri düğmesini getirir; iki tane gösterilmez.
+  el('shelfBack').hidden=!step||step.kind==='backup'
   el('shelfTop').hidden=!!step
   el('shelfFoot').hidden=!!step
-  el('shelfClear').hidden=!shelf.books.length&&!shelf.lists.length
+  // Not merkezinde yer aramaya ve sonuçlara kalır.
+  const noting=!step&&tab==='notes'
+  el('shelfChoose').hidden=noting
+  el('shelfFoot').querySelector('p')!.hidden=noting
+  el('shelfClear').hidden=noting||!shelf.books.length&&!shelf.lists.length
   for(const n of dialog!.querySelectorAll<HTMLElement>('[data-tab]'))n.ariaPressed=String(n.dataset.tab===tab)
   const view=step?step.kind+('key' in step?step.key:'id' in step?step.id:''):tab
   const holder=el('shelfBody'),kept=holder.dataset.view===view?holder.scrollTop:0
@@ -292,16 +325,22 @@ function draw(){
   holder.scrollTop=kept
   drawIcons()
   if(lost&&active)focus(active)
+  if(step?.kind==='backup')unmount=mountBackup(body[0] as HTMLElement,{
+    close:()=>{if(steps.at(-1)?.kind==='backup')shelfBack()},
+    // İçe aktarılan raf kaydı cihazdaki kopyalarla yeniden eşitlenir.
+    changed:()=>void reconcile()
+  })
 }
 
 const readable=async(file:File)=>{
   try{await file.slice(0,1).arrayBuffer();await file.slice(-1).arrayBuffer();return true}
   catch{return false}
 }
-/** Bellekteki veya cihazdaki dosyayla okuyucuyu açar; ikisi de yoksa yeniden seçim ister. */
-async function resume(key:string){
+/** Bellekteki veya cihazdaki dosyayla okuyucuyu açar; ikisi de yoksa yeniden seçim ister.
+    `note` verilirse belge açılınca o kayda göz atılır. */
+async function resume(key:string,note?:{target:Target,label:string}){
   const book=find(key)
-  if(busy||!book)return
+  if(busy||!book&&!note)return
   busy=true
   const run=++ticket
   status('Belge hazırlanıyor…')
@@ -310,7 +349,7 @@ async function resume(key:string){
     memory=undefined;file=undefined
     why='Dosyaya artık erişilemiyor; taşınmış, silinmiş veya değişmiş olabilir.'
   }
-  if(!file&&book.offline){
+  if(!file&&book?.offline){
     try{
       file=await restoreCopy(await files('readonly',s=>s.get(key)),key)
       if(!file){
@@ -323,11 +362,11 @@ async function resume(key:string){
   // Beklerken geri dönüldüyse veya kitaplık kapandıysa belge açılmaz.
   if(run!==ticket||!dialog?.open)return
   busy=false
-  if(!file){push({kind:'reselect',key,why});return}
+  if(!file){push({kind:'reselect',key,why,note});return}
   status('')
   memory={key,file}
   dialog.close()
-  try{await api.open(file)}
+  try{await api.open(file,note?.target)}
   catch{showShelf(api);status('Belge açılamadı. Dosyayı yeniden seç.')}
 }
 
@@ -375,7 +414,7 @@ async function remove(key:string){
   if(memory?.key===key)memory=undefined
   steps=steps.filter(s=>!('key' in s)||s.key!==key)
   draw()
-  status('Raftan kaldırıldı. Konum ve notlar duruyor.')
+  status('Raftan kaldırıldı. Konum, notlar ve alıntılar duruyor.')
   focus('title')
 }
 
@@ -385,7 +424,7 @@ async function clear(lists:boolean){
   if(!change(shelf=>clearShelf(shelf,lists)))return
   memory=undefined;steps=[]
   draw()
-  status('Geçmiş temizlendi. Konumlar ve notlar duruyor.')
+  status('Geçmiş temizlendi. Konumlar, notlar ve alıntılar duruyor.')
   focus('title')
 }
 

@@ -12,6 +12,8 @@ type Api={
   save:()=>void
   visit:(n:number)=>void
   show:(panel?:HTMLElement)=>void
+  /** Listenin sonuna eklenen satırlar: belgenin alıntı ve vurguları. */
+  extra:()=>Node[]
 }
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 const place=(c:SceneContext)=>[c.book,c.chapter,c.mood].filter(Boolean).join(' · ')
@@ -87,6 +89,7 @@ export function createNotes(api:Api){
       row.append(go,button('',()=>edit(n),'Sayfa '+(n+1)+' ayracını düzenle','pencil'),erase)
       list.append(row)
     }
+    list.append(...api.extra())
     drawIcons()
   }
   function toggle(){

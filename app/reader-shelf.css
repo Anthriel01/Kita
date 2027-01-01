@@ -38,6 +38,16 @@
 #docShelf #shelfRemove,#docShelf #shelfListDelete,#docShelf .shelf-danger{color:var(--gold)}
 #docShelf #shelfFoot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:8px 12px;border-top:1px solid var(--line)}
 #docShelf #shelfFoot p{flex:1 1 200px;font-size:12px}
+#docShelf #shelfNoteForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#docShelf #shelfNoteQuery{grid-column:1/-1}
+#docShelf :is(#shelfNoteQuery,#shelfNoteDoc,#shelfNoteKind){width:100%;min-width:0;min-height:44px;font-size:16px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
+#docShelf #shelfNoteCount{margin:0;font-size:13px;color:var(--muted)}
+#docShelf #shelfNoteList{display:flex;flex-direction:column;gap:14px}
+#docShelf #shelfNoteList h3{margin:0;padding:0 4px 4px;font-size:14px;color:var(--gold);overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
+#docShelf #shelfNoteList ul{list-style:none;margin:0;padding:0}
+#docShelf #shelfNoteList li{border-bottom:1px solid var(--line)}
+#docShelf #shelfNoteList .record{padding:10px 4px}
+#docShelf :is(#shelfBackupOpen,#shelfNoteMore){display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 14px;border:1px solid var(--line);background:var(--bg);font-size:14px}
 #docShelf [hidden]{display:none!important}
 @media(max-width:700px),(max-height:560px){#docShelf{width:100%;height:100dvh;margin:0;border:0;border-radius:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}}
 @media(max-height:420px){#docShelf #shelfFoot p{display:none}}

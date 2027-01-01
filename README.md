@@ -18,12 +18,15 @@ Kıta, Witcher kitaplarını okurken bulunduğun sahnenin atmosferine göre müz
 - Üstteki **dosya adı** belge menüsünü açar: başka dosya aç, İçindekiler, kayıtlı konumu unut; PDF için ayrıca metin görünümü ve kitapla sayfa eşleme.
 - Metne bir kez dokunmak çubukları gizler, tekrar dokunmak geri getirir. Telefonun durum ve gezinme çubukları yerinde kalır.
 - **İçindekiler** belgenin kendi başlıklarını gösterir. İleridekiler, sen istemedikçe listelenmez.
-- **Kitaplık** yalnızca Kıta’da açtığın belgeleri tutar: son okunanlar, favoriler, listeler. Klasör taramaz. Son dosya oturum boyunca hazırdır; diğerlerini istersen cihazda kopya saklayarak veya yeniden seçerek açarsın.
+- **Kitaplık** yalnızca Kıta’da açtığın belgeleri tutar: son okunanlar, favoriler, listeler, notlar. Klasör taramaz. Son dosya oturum boyunca hazırdır; diğerlerini istersen cihazda kopya saklayarak veya yeniden seçerek açarsın.
 - **Aa** yalnızca görünümü değiştirir: boyut ve zemin; metin belgelerinde yazı ailesi, satır aralığı ve metin genişliği.
 - Büyüteç açık sayfada veya **Belgede ara** ile kaldığın yere kadar Türkçe arar. Sonraki sayfalar, sen **Tüm belge**yi seçmedikçe taranmaz.
 - Sonuçtan veya ayraçtan göz atarken okuma konumun ve müzik değişmez. **Kaldığım yere dön** veya **Buradan devam et**.
 - Alttaki tek **ayraç** düğmesi sayfayı işaretleme, not ve ayraç listesini birlikte açar. Nota karakter etiketi ve o anki parçayı ekleyebilirsin. Eşlenmiş PDF’de sahne bilgisi de saklanır.
-- Aynı dosyayı yeniden seçince konum, ayraçlar ve notlar bu cihazda geri gelir. Dosya adı, içeriği ve notların sunucuya gönderilmez.
+- Metni seçince dört renkle vurgulayabilir, vurgusuz alıntılayabilir veya not ekleyebilirsin. PDF’de **Metin görünümü** gerekir.
+- **Kitaplık → Notlar** bütün belgelerin ayraç notlarını, alıntılarını ve vurgularını bir yerde toplar; Türkçe arar, belgeye ve türe göre süzer. Bir kayda dokununca o sayfaya göz atarsın; kaldığın yer değişmez.
+- **Kitaplık → Yedekleme** konumları, ayraçları, notları ve alıntıları bir JSON dosyasına aktarır ve geri alır. Dosya **şifresizdir**. Belge adları yalnızca sen işaretlersen eklenir, belgelerin kendisi hiç eklenmez. İçe aktarma yalnızca eksikleri ekler; çakışmada bu cihazdaki hali kalır.
+- Aynı dosyayı yeniden seçince konum, ayraçlar, notlar ve alıntılar bu cihazda geri gelir. Dosya adı, içeriği ve notların sunucuya gönderilmez.
 - Nota düğmesi ana ekrandaki müziği kontrol eder. Otomatik sayfa kapalıysa PDF’nin belge menüsünde **… ile sayfayı eşle** seçeneği kullanılabilir. Yalnızca aynı baskı ve sayfa düzeninde etkinleştir.
 
 [Desteklenen biçimler, sınırlar ve gizlilik](docs/READER.md)

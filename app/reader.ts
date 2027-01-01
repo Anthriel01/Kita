@@ -1,4 +1,4 @@
-import {readDocument,extension,type DocumentSource,type OutlineEntry} from './formats.ts'
+import {readDocument,extension,placeholders,type DocumentSource,type OutlineEntry} from './formats.ts'
 import {fold,matcher} from './reader-text.ts'
 import {parseProgress,packProgress,type Note,type SceneContext} from './reader-store.ts'
 import {createSearch} from './reader-search.ts'
@@ -6,7 +6,12 @@ import {createNotes} from './reader-notes.ts'
 import {icon,drawIcons,fileIcon} from './reader-icons.ts'
 import {createContents} from './reader-contents.ts'
 import {rememberBook} from './reader-shelf.ts'
+import {createQuotes} from './reader-quotes.ts'
+import {readQuotes,writeQuotes} from './quote-store.ts'
+import {entryButton} from './reader-notebook.ts'
+import {quoteEntry,type Target} from './notebook-store.ts'
 export {showShelf,shelfBack} from './reader-shelf.ts'
+export type {Target} from './notebook-store.ts'
 export type ReaderHost={
   book:()=>{title:string,first:number,last:number,timed:boolean}
   follow:(page:number)=>void
@@ -20,8 +25,9 @@ const btn=(id:string)=>el<HTMLButtonElement>(id)
 const dialog=el<HTMLDialogElement>('viewer'),area=el('docScroll'),page=el('docPage'),number=input('docNumber')
 const flow=input('pdfText'),link=input('docLink'),query=input('docQuery'),tone=el<HTMLSelectElement>('docTone')
 const prefs=el('docOptions'),search=el('docFinder'),marks=el('docMarks'),editor=el('docEditor'),actions=el('docMenu'),headings=el('docContents')
-// Aynı anda tek panel açık kalır; her biri onu açan düğmeye bağlıdır.
-const panels:[HTMLElement,HTMLButtonElement][]=[[actions,btn('docMenuButton')],[prefs,btn('docPrefs')],[search,btn('docFind')],[marks,btn('docMark')],[editor,btn('docMark')],[headings,btn('docMenuButton')]]
+const quoting=el('docQuotes')
+// Aynı anda tek panel açık kalır; her biri onu açan düğmeye bağlıdır. Alıntı paneli seçimle açılır.
+const panels:[HTMLElement,HTMLButtonElement?][]=[[actions,btn('docMenuButton')],[prefs,btn('docPrefs')],[search,btn('docFind')],[marks,btn('docMark')],[editor,btn('docMark')],[quoting],[headings,btn('docMenuButton')]]
 const trailBar=el('docTrail'),forgetAsk=el('docForgetAsk')
 const topBar=dialog.querySelector<HTMLElement>('.folio-top')!,bottomBar=dialog.querySelector<HTMLElement>('.folio-bottom')!
 const looks=['font','leading','width'] as const
@@ -32,7 +38,9 @@ let source:DocumentSource|undefined,host:ReaderHost
 let pins:{marks:number[],notes:Record<string,Note>}={marks:[],notes:{}}
 let musicTimer=0,scrollTimer=0,resizeTimer=0
 /** Geçmişteki bir yer. `visit`: oraya dönmek önizlemeyi sürdürür, gerçek konumu taşımaz. */
-type Stop={index:number,scroll:number,top:number,layout:string,visit:boolean}
+type Stop={index:number,scroll:number,top:number,layout:string,visit:boolean,
+  /** Alıntıya giderken PDF metin görünümüne geçildi; dönüşte sayfa görünümü geri gelir. */
+  graphic?:boolean}
 // `anchor` doluyken ekrandaki sayfa yalnızca önizlemedir; kayıtlı gerçek konum odur.
 let anchor:Stop|undefined,trail:Stop[]=[],visitStart=0,forgotten=false
 // Sayfa içi arama kaydırmadan önceki yer ve aramanın getirdiği nokta.
@@ -47,7 +55,7 @@ const image=()=>['cbz','png','jpg','jpeg','gif','webp'].includes(kind)
 const graphic=()=>kind==='pdf'&&!flow.checked||image()
 const reading=()=>anchor?.index??index
 // Kaydırma oranı geçici paneller kapalıymış gibi ölçülür; geçmiş çubuğu veya arama açıkken konum kaymaz.
-const span=()=>Math.max(1,[trailBar,actions,search,prefs,marks,editor,headings,el('docNotice')]
+const span=()=>Math.max(1,[trailBar,actions,search,prefs,marks,editor,quoting,headings,el('docNotice')]
   .reduce((height,panel)=>height-panel.offsetHeight,area.scrollHeight-area.clientHeight))
 const layout=()=>[zoom,area.clientWidth,flow.checked,...looks.map(name=>look[name].value)].join()
 function remember(){
@@ -74,6 +82,8 @@ function dispose(){
   contents.reset()
   pins={marks:[],notes:{}}
   clearHits()
+  quotes.dismiss();quotes.reset()
+  quoting.hidden=true
   finder.reset()
   notes.close()
   page.replaceChildren()
@@ -89,13 +99,17 @@ function music(){
   play.setAttribute('aria-label',label)
   play.setAttribute('aria-pressed',String(s.playing))
 }
-function menu(target?:HTMLElement){
-  if(target)focusMode(false)
+/** `own`: alıntı modülü kendi panelini açıp kapatıyor. Taslağına ve odaklı okumaya dokunulmaz. */
+function menu(target?:HTMLElement,own=false){
+  if(target&&!own)focusMode(false)
+  const leaving=!quoting.hidden&&target!==quoting&&!own
   for(const [panel] of panels)panel.hidden=panel!==target
   for(const [,opener] of panels)
-    opener.setAttribute('aria-expanded',String(panels.some(([panel,other])=>other===opener&&panel===target)))
+    opener?.setAttribute('aria-expanded',String(panels.some(([panel,other])=>other===opener&&panel===target)))
   forgetAsk.hidden=true
-  if(search.hidden)clearHits()
+  if(leaving)quotes.dismiss()
+  // Seçim yapılırken arama vurgusu sökülmez; DOM değişirse seçim kaybolur.
+  if(search.hidden&&target!==quoting&&hits.length){clearHits();quotes.render()}
 }
 /** Klavyeyle açılan panelde odak ilk denetime geçer. */
 function toggle(panel:HTMLElement,event:MouseEvent){
@@ -109,7 +123,7 @@ function dismiss(){
   if(!open)return false
   if(open[0]===editor)notes.close()
   else menu()
-  open[1].focus({preventScroll:true})
+  ;((!focused()&&open[1])||area).focus({preventScroll:true})
   return true
 }
 /** Belgede işe yaramayan denetimler gizlenir; kısayollar için ayrıca kapatılır. */
@@ -169,7 +183,9 @@ async function show(n:number,at=0,exact?:Stop){
   const ticket=++rendering
   ready=false;lookout=undefined
   clearTimeout(scrollTimer)
+  if(!quoting.hidden)menu()
   clearHits()
+  quotes.reset()
   notice()
   index=n;scroll=at
   number.value=String(n+1);number.max=String(doc.count)
@@ -192,6 +208,7 @@ async function show(n:number,at=0,exact?:Stop){
     area.scrollTo(0,exact&&exact.layout===layout()?exact.top:at*span())
     ready=true
     remember();applyLink()
+    quotes.render()
     if(!search.hidden)highlight()
     contents.draw()
     shelve(doc)
@@ -248,6 +265,7 @@ function back(){
   if(!stop)return
   menu() // Açık aramanın vurgusu geri yüklenen kaydırmayı değiştirmesin.
   if(!stop.visit)anchor=undefined
+  if(stop.graphic)flow.checked=false
   void show(stop.index,stop.scroll,stop)
 }
 function home(){
@@ -256,6 +274,7 @@ function home(){
   menu()
   anchor=undefined
   trail.length=Math.min(trail.length,visitStart)
+  if(stop.graphic)flow.checked=false
   void show(stop.index,stop.scroll,stop)
 }
 /** Önizlenen sayfayı yeni okuma konumu yapar. Eski yer geçmişte kalır. */
@@ -263,7 +282,8 @@ function adopt(){
   const stop=anchor
   if(!stop)return
   anchor=undefined
-  trail=trail.slice(0,visitStart).concat({...stop,visit:false})
+  // Yeni konum açık görünümde başlar; eski yere dönüş görünümü değiştirmez.
+  trail=trail.slice(0,visitStart).concat({...stop,visit:false,graphic:false})
   capture();remember()
   notice()
   drawTrail();finder.bound();contents.draw();applyLink()
@@ -300,6 +320,42 @@ async function toHeading(entry:OutlineEntry){
   target.focus({preventScroll:true})
   capture()
 }
+/** Alıntıya gitmek de göz atmadır. Seçim metin üzerinde durduğu için PDF metin görünümüne geçer. */
+async function toQuote(n:number,id:string){
+  if(!valid(n)||image())return
+  const from=origin()
+  menu()
+  if(graphic()){from.graphic=true;flow.checked=true}
+  const ticket=rendering+1
+  await visit(n,from)
+  if(ticket===rendering&&ready)quotes.reveal(id)
+}
+/** Not merkezinden gelen istek: yalnızca kaydın kendi belgesinde, konum taşınmadan. */
+async function toRecord(target:Target){
+  if(target.key!==key)notice('Seçtiğin dosya bu kaydın belgesi değil; kendi kaldığın yerinde açıldı.')
+  else if(!valid(target.page))notice('Bu kayıt belgenin sayfa aralığında değil.')
+  else if(target.quote)await toQuote(target.page,target.quote)
+  else await visit(target.page,here())
+}
+/** Ayraç panelinde bu belgenin alıntı ve vurguları. */
+function quoteRows():Node[]{
+  const saved=readQuotes(key).filter(q=>q.page<(source?.count??0)).sort((a,b)=>a.page-b.page||a.start-b.start)
+  if(!saved.length)return []
+  const head=document.createElement('strong')
+  head.textContent='Alıntılar ve vurgular'
+  return [head,...saved.map(q=>entryButton(quoteEntry(key,q),()=>void toQuote(q.page,q.id)))]
+}
+const quotes=createQuotes({
+  page,panel:quoting,
+  // Okuyucunun kendi "metin yok" uyarısı belge metni değildir.
+  context:()=>dialog.open&&ready&&key&&!graphic()&&!(page.firstElementChild&&placeholders.has(page.firstElementChild))?{key,index}:undefined,
+  show:open=>{
+    if(open)menu(quoting,true)
+    else if(!quoting.hidden)menu(undefined,true)
+  },
+  changed:()=>notes.draw(),
+  notice
+})
 const contents=createContents({
   source:()=>source,current:reading,
   seen:()=>anchor?glimpsed:visible(),
@@ -325,7 +381,8 @@ function advance(){
 function highlight(){
   clearHits()
   const pattern=matcher(query.value)
-  if(!pattern||!ready)return
+  // Arama işaretleri düğümleri böler veya birleştirir; vurgu aralıkları her seferinde yeniden kurulur.
+  if(!pattern||!ready){quotes.render();return}
   const walker=document.createTreeWalker(page,NodeFilter.SHOW_TEXT)
   const nodes:Node[]=[]
   while(walker.nextNode())nodes.push(walker.currentNode)
@@ -344,6 +401,7 @@ function highlight(){
     if(hits.length>=500)break
   }
   el('docMatches').textContent='0'
+  quotes.render()
   advance()
 }
 const finder=createSearch({
@@ -362,14 +420,14 @@ const notes=createNotes({
     const b=host.book()
     return link.checked&&kind==='pdf'&&n+1>=b.first&&n+1<=b.last?host.scene(n+1):undefined
   },
-  save:remember,visit:n=>void visit(n),show:menu
+  save:remember,visit:n=>void visit(n),show:menu,extra:quoteRows
 })
 async function fingerprint(file:File){
   const sample=new Blob([String(file.size),file.slice(0,65536),file.slice(-65536)])
   const hash=await crypto.subtle.digest('SHA-256',await sample.arrayBuffer())
   return 'reader-v1-'+Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')
 }
-export async function openDocument(file:File,player:ReaderHost){
+export async function openDocument(file:File,player:ReaderHost,target?:Target){
   const ticket=++revision
   dispose();host=player
   menu();notice()
@@ -411,6 +469,7 @@ export async function openDocument(file:File,player:ReaderHost){
     finder.ready()
     unshelved=file
     await show(index,scroll)
+    if(target&&ticket===revision)await toRecord(target)
   }catch(e){
     if(ticket!==revision)return
     page.replaceChildren()
@@ -503,23 +562,32 @@ function chosen(){menu();btn('docMenuButton').focus({preventScroll:true})}
 flow.onchange=()=>{capture();chosen();void show(index,scroll)}
 link.onchange=()=>{chosen();notice();applyLink()}
 function forget(everything:boolean,message:string){
-  if(everything)pins={marks:[],notes:{}}
+  if(everything){
+    try{writeQuotes(key,[])}
+    catch{notice('Alıntılar silinemedi. Hiçbir kayıt değiştirilmedi.');return}
+    pins={marks:[],notes:{}}
+    quotes.reset()
+  }
   forgotten=true
   home() // Önizlemedeyken unutmak spoiler sınırını ileri taşımasın.
   trail=[]
   remember();notes.draw();drawTrail();finder.bound();contents.draw()
   chosen()
+  quotes.render()
   notice(message)
 }
 btn('docForget').onclick=()=>{
-  if(!pins.marks.length){forget(true,'Konum silindi. Bu açılışta konum kaydedilmeyecek.');return}
+  const quoted=readQuotes(key).length
+  if(!pins.marks.length&&!quoted){forget(true,'Konum silindi. Bu açılışta konum kaydedilmeyecek.');return}
   const noted=Object.keys(pins.notes).length
-  el('docForgetCount').textContent=pins.marks.length+' ayraç'+(noted?', '+noted+' notlu':'')+' var. Neyi unutayım?'
+  el('docForgetCount').textContent=[pins.marks.length&&pins.marks.length+' ayraç'+(noted?', '+noted+' notlu':''),
+    quoted&&quoted+' alıntı veya vurgu'].filter(Boolean).join(' · ')+' var. Neyi unutayım?'
+  btn('docForgetAll').textContent=quoted?'Tüm kayıtları da sil':'Ayraç ve notları da sil'
   forgetAsk.hidden=false
   forgetAsk.scrollIntoView({block:'nearest'})
 }
-btn('docForgetPlace').onclick=()=>forget(false,'Konum silindi. Ayraçlar ve notlar duruyor.')
-btn('docForgetAll').onclick=()=>forget(true,'Konum, ayraçlar ve notlar silindi. Bu açılışta konum kaydedilmeyecek.')
+btn('docForgetPlace').onclick=()=>forget(false,'Konum silindi. Ayraçlar, notlar ve alıntılar duruyor.')
+btn('docForgetAll').onclick=()=>forget(true,'Konum, ayraçlar, notlar ve alıntılar silindi. Bu açılışta konum kaydedilmeyecek.')
 btn('docForgetCancel').onclick=()=>{forgetAsk.hidden=true}
 btn('docMusic').onclick=()=>{host.music();music();setTimeout(()=>notice(host.status().error),400)}
 function resize(value:number){
@@ -546,7 +614,7 @@ dialog.addEventListener('keydown',e=>{
     return
   }
   if(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||e.target instanceof HTMLTextAreaElement)return
-  if(!e.altKey&&!e.metaKey&&!e.ctrlKey&&area.scrollWidth<=area.clientWidth&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
+  if(!e.altKey&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&area.scrollWidth<=area.clientWidth&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
     e.preventDefault();void show(index+(e.key==='ArrowLeft'?-1:1))
   }
   if((e.ctrlKey||e.metaKey)&&e.key==='f'){e.preventDefault();btn('docFind').click()}

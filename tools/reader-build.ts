@@ -10,8 +10,8 @@ export function buildReader(){
   mkdirSync('dist/reader',{recursive:true})
   buildSync({entryPoints:['app/reader.ts'],bundle:true,minify:true,format:'esm',platform:'browser',
     target:'es2022',outfile:'dist/reader/reader.js',legalComments:'inline'})
-  // Kitaplık stilleri ayrı dosyada yazılır, pakete tek stil olarak girer.
-  writeFileSync('dist/reader/reader.css',['reader','reader-shelf'].map(f=>readFileSync('app/'+f+'.css','utf8')).join('\n'))
+  // Kitaplık, alıntı ve yedekleme stilleri ayrı dosyalarda yazılır, pakete tek stil olarak girer.
+  writeFileSync('dist/reader/reader.css',['reader','reader-shelf','reader-quotes','reader-backup'].map(f=>readFileSync('app/'+f+'.css','utf8')).join('\n'))
   for(const f of ['pdf','pdf.worker'])copyFileSync('node_modules/pdfjs-dist/legacy/build/'+f+'.min.mjs','dist/reader/'+f+'.js')
   for(const f of cmaps)copyFileSync('node_modules/pdfjs-dist/cmaps/'+f,'dist/reader/'+f)
   for(const f of decoders)copyFileSync('node_modules/pdfjs-dist/wasm/'+f,'dist/reader/'+f)

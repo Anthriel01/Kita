@@ -65,13 +65,13 @@ type Parts=Record<string,string|Uint8Array>
 const pack=(parts:Parts,level:0|6=6)=>zipSync(Object.fromEntries(
   Object.entries(parts).map(([name,data])=>[name,typeof data==='string'?strToU8(data):data])),{level})
 
-/** Her sayfada farklı yerde bir kutu ve ayırt edici metin bulunan geçerli PDF. */
-function pdf(count:number){
+/** Her sayfada farklı yerde bir kutu ve ayırt edici metin bulunan geçerli PDF. `line` boşsa sayfada metin olmaz. */
+function pdf(count:number,line=(n:number)=>SECRET+' yaprak'+n){
   const objects=['<< /Type /Catalog /Pages 2 0 R /OpenAction << /S /JavaScript /JS (app.alert\\(1\\)) >> >>',
     `<< /Type /Pages /Count ${count} /Kids [${Array.from({length:count},(_,i)=>4+i*2+' 0 R').join(' ')}] >>`,
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']
   for(let n=1;n<=count;n++){
-    const content=`${20*n} 40 60 60 re f BT /F1 18 Tf 30 240 Td (${SECRET} yaprak${n}) Tj ET`
+    const content=`${20*n} 40 60 60 re f`+(line(n)?` BT /F1 18 Tf 30 240 Td (${line(n)}) Tj ET`:'')
     objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 300] /Resources << /Font << /F1 3 0 R >> >> /Contents ${objects.length+2} 0 R >>`,
       `<< /Length ${content.length} >>\nstream\n${content}\nendstream`)
   }
@@ -1152,13 +1152,13 @@ async function android(page:Page,path:string){
   const bytes=readFileSync(path)
   await page.addInitScript(({data,size,name})=>{
     let waiting=false
-    const shell={calls:[] as boolean[],system:0,
+    const shell={calls:[] as boolean[],system:0,picking:false,
       back(){if(this.calls.at(-1))window.dispatchEvent(new Event('kita-back'));else this.system++},
       view(){waiting=true;window.dispatchEvent(new Event('kita-document'))}}
     const info=async()=>({}),idle=async()=>({state:'paused'})
     Object.assign(window,{shell,Capacitor:{isNativePlatform:()=>true,Plugins:{
       Reading:{info,setup:info,forget:info,open:info,status:idle,pause:idle,play:idle},
-      Documents:{pick:async()=>({}),pending:async()=>{const sent=waiting;waiting=false;return sent?{id:'1',name,size}:{}},
+      Documents:{pick:async()=>shell.picking?{id:'2',name,size}:{},pending:async()=>{const sent=waiting;waiting=false;return sent?{id:'1',name,size}:{}},
         read:async()=>({data}),close:async()=>{},
         reading:async({open}:{open:boolean})=>{shell.calls.push(open)}}}}})
   },{data:bytes.toString('base64'),size:bytes.length,name:basename(path)})
@@ -1557,3 +1557,431 @@ scenario('Android geri kitaplık adımını, odaklı okumayı ve belgeyi sırayl
   await back()
   assert.equal(await shell(page,s=>s.system),1)
 },{width:320,height:700})
+
+// ---------------------------------------------------------------- Alıntı, vurgu, not merkezi ve yedek
+
+/** Sayfadaki tek metin düğümünde geçen ifadenin `nth`. görünüşünü seçer. */
+const pick=(page:Page,text:string,nth=0)=>page.evaluate(([wanted,skip])=>{
+  const walker=document.createTreeWalker(document.getElementById('docPage')!,NodeFilter.SHOW_TEXT)
+  let left=skip as number
+  while(walker.nextNode()){
+    const node=walker.currentNode as Text
+    for(let at=node.data.indexOf(wanted as string);at>=0;at=node.data.indexOf(wanted as string,at+1)){
+      if(left--)continue
+      const range=document.createRange()
+      range.setStart(node,at);range.setEnd(node,at+(wanted as string).length)
+      getSelection()!.removeAllRanges();getSelection()!.addRange(range)
+      return
+    }
+  }
+  throw Error('Seçilecek metin yok: '+wanted)
+},[text,nth] as const)
+/** Boyalı aralıkların sayfa düz metnindeki başlangıçları. */
+const offsets=(page:Page)=>page.evaluate(()=>[...(CSS as any).highlights].flatMap(([,set]:[string,Set<Range>])=>[...set].map(r=>{
+  const before=document.createRange()
+  before.setStart(document.getElementById('docPage')!,0)
+  before.setEnd(r.startContainer,r.startOffset)
+  return before.toString().length
+})))
+async function highlight(page:Page,text:string,control:string){
+  await pick(page,text)
+  await page.click('#'+control)
+  await page.waitForSelector('#docQuotes',{state:'hidden'})
+}
+/** Ekranda boyalı vurgular: renge göre metinleri. */
+const painted=(page:Page)=>page.evaluate(()=>Object.fromEntries([...(CSS as any).highlights]
+  .map(([name,set]:[string,Set<Range>])=>[name.replace('kita-quote-',''),[...set].map(r=>r.toString()).sort()])))
+const saved=(page:Page)=>page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('quotes-v1-'))
+  .flatMap(k=>JSON.parse(localStorage.getItem(k)!) as {page:number,text:string,color:string,note?:string}[]))
+const words=(page:Page)=>saved(page).then(list=>list.map(q=>q.text+':'+q.color).sort())
+const passage='Irmak kıyısında Ilgaz bekledi. Ortak cümle burada durdu. Son sözler uzakta kaldı.'
+const story=()=>pack(epubParts([
+  xhtml(`<h1>Birinci</h1><p>${passage}</p><p>${SECRET}</p>`),
+  long('İkinci'),long('Üçüncü')
+]))
+async function notebook(page:Page){
+  if(!await shelfOpen(page))await openShelf(page)
+  await page.click('#shelfTabNotes')
+}
+const records=(page:Page)=>page.locator('#shelfNoteList .record').allInnerTexts()
+const entry_=(page:Page,text:string)=>page.locator('#shelfNoteList .record').filter({hasText:text}).click()
+async function note(page:Page,text:string){
+  await marksPanel(page)
+  await page.click('#docMarks .mark-new')
+  await page.fill('#docNote',text)
+  await page.click('#docEditSave')
+}
+const preview=(page:Page)=>page.textContent('#docPreview').then(t=>t??'')
+
+scenario('Seçimden vurgu ve alıntı saklanır; arama, yeniden açma ve sayfa notu birbirini bozmaz',async page=>{
+  const file=save('vurgu.epub',story())
+  await open(page,file)
+  await shows(page,'Ortak cümle')
+  // Gerçek fare sürüklemesi: seçim araçları açar, odaklı okumayı açmaz.
+  const box=await page.evaluate(()=>{
+    const node=document.querySelector('#docPage p')!.firstChild!,range=document.createRange()
+    range.setStart(node,0);range.setEnd(node,'Irmak kıyısında'.length)
+    const r=range.getBoundingClientRect()
+    return {left:r.left,right:r.right,y:r.top+r.height/2}
+  })
+  await page.mouse.move(box.left+1,box.y);await page.mouse.down()
+  await page.mouse.move(box.right,box.y,{steps:8});await page.mouse.up()
+  await page.waitForSelector('#quoteMark-green')
+  assert.equal(await focusState(page),false,'seçim odaklı okumayı açtı')
+  await page.click('#quoteMark-green')
+  await page.waitForSelector('#docQuotes',{state:'hidden'})
+  await highlight(page,'Ortak cümle','quoteSave')
+  await note(page,'sayfanın kendi notu')
+  assert.deepEqual(await words(page),['Irmak kıyısında:green','Ortak cümle:none'])
+  assert.deepEqual(await painted(page),{green:['Irmak kıyısında']})
+  // Arama işaretleri vurguyu kaydırmaz; arama açıkken de seçim yapılır.
+  await page.click('#docFind')
+  await page.fill('#docQuery','kıyısında')
+  await page.waitForSelector('#docPage mark')
+  assert.deepEqual(await painted(page),{green:['Irmak kıyısında']})
+  await highlight(page,'Son sözler','quoteMark-yellow')
+  assert.equal(await page.locator('#docFinder').isVisible(),false)
+  assert.equal(await page.locator('#docPage mark').count(),0)
+  assert.deepEqual(await painted(page),{green:['Irmak kıyısında'],yellow:['Son sözler']})
+  await close(page)
+  await start(page)
+  await open(page,file)
+  await shows(page,'Ortak cümle')
+  assert.deepEqual(await painted(page),{green:['Irmak kıyısında'],yellow:['Son sözler']})
+  await marksPanel(page)
+  assert.equal(await page.locator('#docMarks .mark-go').count(),1)
+  assert.equal(await page.locator('#docMarks .record').count(),3)
+  assert.deepEqual((await record(page)).notes,{0:{note:'sayfanın kendi notu'}})
+  // Boyalı metne dokunmak kaydı açar; çubuklar gizlenmez.
+  await page.keyboard.press('Escape')
+  await page.mouse.click((box.left+box.right)/2,box.y)
+  await page.waitForSelector('#quoteEditor')
+  assert.equal(await focusState(page),false)
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('#docQuotes',{state:'hidden'})
+  assert.equal(await isOpen(page),true)
+})
+
+scenario('Ayraç panelindeki alıntıya göz atılır, konum değişmez; düzenleme ve onaylı silme çalışır',async page=>{
+  await open(page,save('goz.epub',story()))
+  await shows(page,'Ortak cümle')
+  await highlight(page,'Ortak cümle','quoteMark-yellow')
+  await jump(page,3)
+  await shows(page,'Üçüncü satırı')
+  await marksPanel(page)
+  await page.click('#docMarks .record')
+  await at(page,1)
+  await page.waitForSelector('#quoteEditor')
+  assert.match(await preview(page),/kaldığın yer: sayfa 3/)
+  assert.equal((await record(page)).index,2)
+  await page.check('#quoteColor-pink')
+  await page.fill('#quoteNote','yeni not')
+  await page.click('#quoteEditSave')
+  await page.waitForSelector('#docQuotes',{state:'hidden'})
+  assert.deepEqual(await saved(page).then(l=>l.map(q=>[q.color,q.note])),[['pink','yeni not']])
+  await marksPanel(page)
+  await page.click('#docMarks .record')
+  await page.click('#quoteDelete')
+  assert.equal((await saved(page)).length,1,'onaysız silindi')
+  await page.click('#quoteDeleteConfirm')
+  await page.waitForSelector('#docQuotes',{state:'hidden'})
+  assert.equal((await saved(page)).length,0)
+  await page.click('#docHome')
+  await at(page,3)
+  assert.equal((await record(page)).index,2)
+})
+
+scenario('PDF alıntısı metin görünümünde açılır, dönüşte sayfa görünümü geri gelir',async page=>{
+  await open(page,save('alinti.pdf',pdf(3)))
+  await drawn(page)
+  await jump(page,2)
+  await fileMenu(page);await page.check('#pdfText')
+  await shows(page,'yaprak2')
+  await highlight(page,'yaprak2','quoteMark-blue')
+  await fileMenu(page);await page.uncheck('#pdfText')
+  await drawn(page)
+  await jump(page,3)
+  await drawn(page)
+  await marksPanel(page)
+  await page.click('#docMarks .record')
+  await at(page,2)
+  await page.waitForSelector('#quoteEditor')
+  assert.equal(await page.isChecked('#pdfText'),true)
+  assert.deepEqual((await painted(page)).blue,['yaprak2'])
+  await page.click('#quoteCancel')
+  await page.click('#docHome')
+  await at(page,3)
+  await drawn(page)
+  assert.equal(await page.isChecked('#pdfText'),false)
+})
+
+scenario('Not merkezi Türkçe arar, süzer ve yalnız doğru belgede konumu taşımadan göz atar',async page=>{
+  const first=save('ilk.epub',story()),second=save('ikinci.txt','Dere boyunca uzun yol. '+SECRET)
+  await open(page,first)
+  await shows(page,'Ortak cümle')
+  await highlight(page,'Irmak kıyısında','quoteMark-yellow')
+  await note(page,'İlk bölüm notu')
+  await jump(page,3)
+  await shows(page,'Üçüncü satırı')
+  await close(page)
+  await open(page,second)
+  await shows(page,'Dere boyunca')
+  await highlight(page,'uzun yol','quoteSave')
+  await close(page)
+  const book=await page.inputValue('#page')
+  await notebook(page)
+  assert.equal((await records(page)).length,3)
+  assert.deepEqual(await page.locator('#shelfNoteList h3').allInnerTexts(),['ikinci.txt','ilk.epub'])
+  await page.fill('#shelfNoteQuery','IRMAK KIYISINDA')
+  assert.equal((await records(page)).length,1)
+  await page.fill('#shelfNoteQuery','bulunmayan')
+  assert.match(await page.textContent('#shelfNoteCount')??'',/uyan kayıt yok/)
+  await page.fill('#shelfNoteQuery','')
+  await page.selectOption('#shelfNoteKind','note')
+  assert.deepEqual((await records(page)).map(t=>t.split('\n')[0]),['Sayfa 1 · Ayraç notu'])
+  await page.selectOption('#shelfNoteKind','')
+  await page.selectOption('#shelfNoteDoc',{label:'ikinci.txt'})
+  assert.equal((await records(page)).length,1)
+  await page.selectOption('#shelfNoteDoc','')
+  // Son açılan ikinci belge; ilkinin dosyası yeniden istenir. Yanlış dosyada kayda atlanmaz.
+  await entry_(page,'Irmak')
+  await page.waitForSelector('#shelfReselect')
+  let [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.click('#shelfReselect')])
+  await chooser.setFiles(second)
+  await shows(page,'Dere boyunca')
+  await page.locator('#docNotice').filter({hasText:'bu kaydın belgesi değil'}).waitFor()
+  assert.equal(await preview(page),'')
+  assert.equal(await page.locator('#docQuotes').isVisible(),false)
+  await close(page)
+  await notebook(page)
+  await entry_(page,'Irmak')
+  ;[chooser]=await Promise.all([page.waitForEvent('filechooser'),page.click('#shelfReselect')])
+  await chooser.setFiles(first)
+  await page.waitForSelector('#quoteEditor')
+  await at(page,1)
+  assert.match(await preview(page),/kaldığın yer: sayfa 3/)
+  assert.equal(await page.inputValue('#page'),book)
+  assert.deepEqual(commands,[])
+  await close(page)
+  // Bellekteki dosya doğrudan açılır; ayraç notu da göz atmadır.
+  await notebook(page)
+  await entry_(page,'İlk bölüm notu')
+  await shows(page,'Ortak cümle')
+  await at(page,1)
+  assert.match(await preview(page),/kaldığın yer: sayfa 3/)
+  await close(page)
+  await open(page,first)
+  await at(page,3)
+})
+
+scenario('Raftan kaldırma ve geçmiş temizleme kayıtları korur; isimsiz belge ayırt edilir; tam silme onaylıdır',async page=>{
+  const file=save('silinecek-ad.epub',story())
+  await open(page,file)
+  await shows(page,'Ortak cümle')
+  await highlight(page,'Son sözler','quoteMark-pink')
+  await note(page,'kalacak not')
+  await close(page)
+  await openShelf(page)
+  assert.match(await page.locator('#docShelf .shelf-item').innerText(),/1 not · 1 alıntı/)
+  await page.click('#docShelf .shelf-more')
+  await page.click('#shelfRemove')
+  await page.click('#shelfConfirm')
+  await page.click('#shelfTabNotes')
+  assert.equal((await records(page)).length,2)
+  assert.match(await page.locator('#shelfNoteList h3').innerText(),/^İsimsiz belge · [0-9a-f]{6}$/)
+  assert.equal(await page.evaluate(()=>Object.values(localStorage).join().includes('silinecek-ad')),false)
+  await entry_(page,'Son sözler')
+  const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.click('#shelfReselect')])
+  await chooser.setFiles(file)
+  await page.waitForSelector('#quoteEditor')
+  await page.click('#quoteCancel')
+  // Konumu unutmak alıntıyı korur.
+  await fileMenu(page)
+  await page.click('#docForget')
+  assert.match(await page.textContent('#docForgetCount')??'',/1 ayraç, 1 notlu · 1 alıntı/)
+  await page.click('#docForgetPlace')
+  assert.deepEqual(await words(page),['Son sözler:pink'])
+  await close(page)
+  await openShelf(page)
+  await page.click('#shelfClear')
+  await page.click('#shelfConfirm')
+  assert.deepEqual(await words(page),['Son sözler:pink'])
+  await page.keyboard.press('Escape')
+  // Yalnız alıntısı olan belgede de onay istenir.
+  await open(page,file)
+  await shows(page,'Ortak cümle')
+  await marksPanel(page)
+  await page.click('#docMarks [aria-label="Sayfa 1 ayracını sil"]')
+  await page.click('#docMarks [aria-label="Silmeyi onayla"]')
+  await fileMenu(page)
+  await page.click('#docForget')
+  assert.equal(await page.textContent('#docForgetAll'),'Tüm kayıtları da sil')
+  assert.equal((await saved(page)).length,1)
+  await page.click('#docForgetAll')
+  assert.equal((await saved(page)).length,0)
+  assert.deepEqual(await painted(page),{})
+})
+
+scenario('Yedek kitaplıktan dışa aktarılır, geri yüklenir ve kayıtlar not merkezine döner',async page=>{
+  await open(page,save('yedek.epub',story()))
+  await shows(page,'Ortak cümle')
+  await highlight(page,'Ortak cümle','quoteMark-yellow')
+  await note(page,'yedeklenecek not')
+  await close(page)
+  await openShelf(page)
+  await page.click('#shelfBackupOpen')
+  await page.waitForSelector('#shelfBackup .kbk-export')
+  assert.equal(await page.locator('#shelfBack').isVisible(),false)
+  const [download]=await Promise.all([page.waitForEvent('download'),page.click('.kbk-export')])
+  const path=join(temporary,'indirilen-yedek.json')
+  await download.saveAs(path)
+  const backup=JSON.parse(readFileSync(path,'utf8'))
+  assert.equal(backup.documents.length,1)
+  assert.equal(backup.documents[0].quotes[0].text,'Ortak cümle')
+  assert.equal(backup.documents[0].notes[0].note,'yedeklenecek not')
+  assert(!readFileSync(path,'utf8').includes('yedek.epub'))
+  // Escape yedekleme görünümünden kitaplığa döner.
+  await page.keyboard.press('Escape')
+  assert.equal(await shelfOpen(page),true)
+  assert.equal(await page.locator('#shelfBackup').count(),0)
+  await page.evaluate(()=>{for(const k of Object.keys(localStorage))if(/^(reader|quotes)-v1-/.test(k))localStorage.removeItem(k)})
+  await page.click('#shelfTabNotes')
+  assert.equal((await records(page)).length,0)
+  await page.click('#shelfBackupOpen')
+  await page.setInputFiles('.kbk-file',path)
+  // İçe aktarım sonrası raf eşitlemesi bir şey değiştirse de yedek görünümü ve sonucu yerinde kalır.
+  await page.evaluate(()=>{
+    localStorage.setItem('shelf-v1',JSON.stringify({books:[{key:'reader-v1-'+'a'.repeat(64),name:'kopyasiz.txt',offline:true}],lists:[]}))
+  })
+  await page.click('.kbk-confirm')
+  await page.locator('.kbk-status').filter({hasText:'İçe aktarıldı'}).waitFor()
+  await page.waitForFunction(()=>!localStorage.getItem('shelf-v1')!.includes('"offline":true'))
+  assert.equal(await page.locator('#shelfBackup .kbk').count(),1)
+  assert.match(await page.textContent('.kbk-status')??'',/İçe aktarıldı/)
+  await page.click('.kbk-back')
+  assert.equal((await records(page)).length,2)
+  assert.deepEqual(await words(page),['Ortak cümle:yellow'])
+  // Kapatılıp açılan kitaplıkta eski yedek görünümü kalmaz.
+  await page.click('#shelfBackupOpen')
+  await page.click('#shelfClose')
+  await openShelf(page)
+  assert.equal(await page.locator('.kbk').count(),0)
+})
+
+scenario('Android geri yedeklemeyi kapatır; nottan yeniden seçilen dosya kayda göz atar',async page=>{
+  await android(page,save('android-not.txt','Android için seçilecek cümle burada.\n'+SECRET))
+  const back=()=>shell(page,s=>s.back())
+  await shell(page,s=>s.view())
+  await shows(page,'seçilecek cümle')
+  await highlight(page,'seçilecek cümle','quoteMark-green')
+  await pick(page,'Android için')
+  await page.waitForSelector('#quoteMark-green')
+  await back()
+  await page.waitForSelector('#docQuotes',{state:'hidden'})
+  assert.equal(await isOpen(page),true,'geri alıntı araçlarıyla birlikte belgeyi kapattı')
+  await back()
+  await claimed(page,false)
+  // Yeniden başlatma: dosya bellekte değildir.
+  await start(page)
+  await notebook(page)
+  await claimed(page,true)
+  await page.click('#shelfBackupOpen')
+  await page.waitForSelector('.kbk')
+  await back()
+  assert.equal(await shelfOpen(page),true)
+  assert.equal(await page.locator('.kbk').count(),0)
+  await entry_(page,'seçilecek cümle')
+  await page.evaluate(()=>{(window as any).shell.picking=true})
+  await page.click('#shelfReselect')
+  await page.waitForSelector('#quoteEditor')
+  assert.match(await preview(page),/kaldığın yer: sayfa 1/)
+},{width:320,height:700})
+
+scenario('320 pikselde alıntı araçları ve not merkezi yatay taşmadan sığar',async page=>{
+  await open(page,save('uzunbirbelgeadi'.repeat(8)+'.epub',story()))
+  await shows(page,'Ortak cümle')
+  const fits=async(root:string,...ids:string[])=>{
+    const bad=await page.evaluate(([root,ids])=>{
+      const holder=document.querySelector(root as string)!
+      const out=(ids as string[]).filter(id=>{
+        const node=document.getElementById(id)!
+        node.scrollIntoView({block:'nearest'})
+        const r=node.getBoundingClientRect()
+        return !r.width||r.left<0||r.right>innerWidth+1||r.top<0||r.bottom>innerHeight+1
+      })
+      if(holder.scrollWidth>holder.clientWidth+1)out.push('yatay taşma '+root)
+      return out
+    },[root,ids] as const)
+    assert.deepEqual(bad,[])
+  }
+  await pick(page,'Ortak cümle')
+  await page.waitForSelector('#quoteNoteOpen')
+  await fits('#docQuotes','quoteMark-yellow','quoteMark-pink','quoteSave','quoteNoteOpen','quoteClose')
+  await page.click('#quoteNoteOpen')
+  await page.fill('#quoteNote','uzunbirkelime'.repeat(30))
+  await fits('#docQuotes','quoteNote','quoteCancel','quoteEditSave')
+  await page.click('#quoteEditSave')
+  await marksPanel(page)
+  await fits('#docMarks','docMark','docMusic')
+  await close(page)
+  await notebook(page)
+  await fits('#shelfBody','shelfNoteQuery','shelfNoteDoc','shelfNoteKind','shelfBackupOpen','shelfTabNotes','shelfClose')
+  assert.equal(await page.locator('#docShelf').evaluate(d=>d.scrollWidth<=d.clientWidth),true)
+  await page.click('#shelfBackupOpen')
+  await page.waitForSelector('.kbk-export')
+  assert.equal(await page.locator('#shelfBody').evaluate(d=>d.scrollWidth<=d.clientWidth+1),true)
+},{width:320,height:640})
+
+scenario('Metinsiz PDF uyarısı alıntılanmaz; aynı cümle belgedeyse alıntılanır',async page=>{
+  const sentence='Bu sayfada seçilebilir metin yok. PDF görünümüne dönebilirsin.'
+  await open(page,save('metinsiz.pdf',pdf(2,n=>n===1?'':SECRET+' yaprak')))
+  await drawn(page)
+  await fileMenu(page);await page.check('#pdfText')
+  await shows(page,sentence)
+  await pick(page,'seçilebilir metin')
+  // Seçim gecikmeli değerlendirilir; araçların gelmemesi için bekleme süresi geçmeli.
+  await page.waitForTimeout(500)
+  assert.equal(await page.locator('#docQuotes').isVisible(),false)
+  assert.equal((await saved(page)).length,0)
+  // Aynı belgenin metinli sayfası ve cümleyi gerçekten içeren belge normal çalışır.
+  await jump(page,2)
+  await shows(page,'yaprak')
+  await highlight(page,'yaprak','quoteSave')
+  await open(page,save('ayni-cumle.txt',sentence+'\n'+SECRET))
+  await shows(page,sentence)
+  await highlight(page,'seçilebilir metin','quoteMark-yellow')
+  assert.deepEqual(await words(page),['seçilebilir metin:yellow','yaprak:none'])
+  assert.deepEqual(await painted(page),{yellow:['seçilebilir metin']})
+})
+
+scenario('PDF metninde yinelenen sözcüğün vurgusu doğru yerde kalır; arama ve yeniden açma kaydırmaz',async page=>{
+  const file=save('yinelenen.pdf',pdf(1,()=>'kavak sazlik kavak tepe kavak '+SECRET))
+  await open(page,file)
+  await drawn(page)
+  await fileMenu(page);await page.check('#pdfText')
+  await shows(page,'sazlik')
+  const text=await content(page),second=text.indexOf('kavak',1)
+  await pick(page,'kavak',1)
+  await page.click('#quoteMark-yellow')
+  await page.waitForSelector('#docQuotes',{state:'hidden'})
+  assert.deepEqual((await saved(page)).map(q=>(q as unknown as {start:number}).start),[second])
+  assert.deepEqual(await offsets(page),[second])
+  await page.click('#docFind')
+  await page.fill('#docQuery','kavak')
+  await page.waitForFunction(()=>document.querySelectorAll('#docPage mark').length===3)
+  assert.deepEqual(await offsets(page),[second])
+  await page.fill('#docQuery','')
+  assert.equal(await page.locator('#docPage mark').count(),0)
+  assert.deepEqual(await offsets(page),[second])
+  await page.fill('#docQuery','sazlik kavak')
+  await page.waitForSelector('#docPage mark')
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('#docFinder',{state:'hidden'})
+  assert.deepEqual(await offsets(page),[second])
+  await close(page)
+  await open(page,file)
+  await drawn(page)
+  await fileMenu(page);await page.check('#pdfText')
+  await shows(page,'sazlik')
+  assert.deepEqual(await offsets(page),[second])
+})

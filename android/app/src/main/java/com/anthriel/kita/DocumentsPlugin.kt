@@ -9,6 +9,7 @@ import android.os.Process
 import android.provider.OpenableColumns
 import android.util.Base64
 import android.webkit.WebView
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.ActivityResult
 import com.getcapacitor.JSObject
@@ -26,7 +27,7 @@ import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
 
-// Only the single document the user picked or opened with Kıta is read; no storage permission.
+// Only the file the user picked (document or backup) or opened with Kıta is touched; no storage permission.
 @CapacitorPlugin(name = "Documents")
 class DocumentsPlugin : Plugin() {
     private class Refused(message: String) : Exception(message)
@@ -36,6 +37,7 @@ class DocumentsPlugin : Plugin() {
         const val MAX_BYTES = 80L * 1024 * 1024
         const val CHUNK = 384 * 1024
         const val MAX_OPEN = 3
+        val BACKUP_NAME = Regex("[A-Za-z0-9_-]{1,60}\\.json")
         val EXTENSIONS = setOf(
             "pdf", "md", "markdown", "txt", "log", "csv", "tsv", "json", "xml", "html", "htm",
             "epub", "docx", "odt", "xlsx", "pptx", "cbz", "jpg", "jpeg", "png", "webp", "gif",
@@ -77,6 +79,7 @@ class DocumentsPlugin : Plugin() {
     private val incoming = AtomicReference<Uri?>()
     private val open = LinkedHashMap<String, Document>()
     private var picking = false
+    private val backup = BackupTransfer()
     private val folder get() = File(context.cacheDir, "documents")
 
     // Enabled only while the reader is open, so Back keeps its system behaviour everywhere else.
@@ -203,6 +206,138 @@ class DocumentsPlugin : Plugin() {
         worker.execute {
             open.remove(call.getString("id").orEmpty())?.file?.delete()
             call.resolve()
+        }
+    }
+
+    // Backups. The text is staged before the picker opens: a pending call's options end up in the
+    // saved instance state, which cannot hold something this large. Their results never go
+    // through picked/offer, so a backup is not opened as a document.
+
+    @PluginMethod
+    fun stageBackup(call: PluginCall) {
+        worker.execute {
+            try {
+                backup.stage(call.getString("data")!!, call.getBoolean("first") == true)
+                call.resolve()
+            } catch (_: BackupTransfer.TooLarge) {
+                call.reject("Yedek 20 MB sınırını aşıyor.")
+            } catch (_: Exception) {
+                call.reject("Yedek hazırlanamadı. Yeniden dene.")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun saveBackup(call: PluginCall) {
+        val name = call.getString("name").orEmpty()
+        if (!BACKUP_NAME.matches(name)) {
+            call.reject("Yedek adı geçersiz.")
+            return
+        }
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/json")
+            .putExtra(Intent.EXTRA_TITLE, name)
+        choose(call, intent, "backupSaved")
+    }
+
+    @PluginMethod
+    fun openBackup(call: PluginCall) {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("*/*") // Providers often mislabel JSON; the web side validates the content.
+        choose(call, intent, "backupOpened")
+    }
+
+    @PluginMethod
+    fun readBackup(call: PluginCall) {
+        worker.execute {
+            val bytes = backup.slice(call.data.optLong("offset", -1))
+            if (bytes == null) {
+                call.reject("Yedek artık açık değil. Yeniden seç.")
+            } else {
+                call.resolve(JSObject().put("data", Base64.encodeToString(bytes, Base64.NO_WRAP)))
+            }
+        }
+    }
+
+    @PluginMethod
+    fun closeBackup(call: PluginCall) {
+        worker.execute {
+            backup.clear()
+            call.resolve()
+        }
+    }
+
+    private fun choose(call: PluginCall, intent: Intent, callback: String) {
+        activity.runOnUiThread {
+            if (picking) {
+                call.reject("Dosya seçici zaten açık.")
+                return@runOnUiThread
+            }
+            picking = true
+            try {
+                startActivityForResult(call, intent, callback)
+            } catch (_: ActivityNotFoundException) {
+                picking = false
+                call.reject("Telefonda dosya seçici bulunamadı.")
+            }
+        }
+    }
+
+    // After a process restart nothing is waiting for the result and the staged text is gone.
+    private fun lost(call: PluginCall?, uri: Uri?, message: String): Boolean {
+        if (call != null && call.callbackId != PluginCall.CALLBACK_ID_DANGLING) return false
+        if (uri != null) Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        return true
+    }
+
+    @ActivityCallback
+    private fun backupSaved(call: PluginCall?, result: ActivityResult) {
+        picking = false
+        val uri = if (result.resultCode == Activity.RESULT_OK) result.data?.data else null
+        if (lost(call, uri, "Kıta yeniden başladı; yedek yazılmadı. Yeniden dışa aktar.")) return
+        val waiting = call ?: return
+        worker.execute {
+            try {
+                if (uri == null) {
+                    waiting.resolve(JSObject().put("saved", false))
+                } else {
+                    requireForeign(uri)
+                    backup.save(context.contentResolver, uri)
+                    waiting.resolve(JSObject().put("saved", true))
+                }
+            } catch (error: Refused) {
+                waiting.reject(error.message)
+            } catch (_: Exception) {
+                waiting.reject("Yedek yazılamadı. Dosya boş veya eksik kalmış olabilir; yeniden dışa aktar.")
+            } finally {
+                backup.clearOutgoing()
+            }
+        }
+    }
+
+    @ActivityCallback
+    private fun backupOpened(call: PluginCall?, result: ActivityResult) {
+        picking = false
+        val uri = if (result.resultCode == Activity.RESULT_OK) result.data?.data else null
+        if (lost(call, uri, "Kıta yeniden başladı; yedek açılmadı. Dosyayı yeniden seç.")) return
+        val waiting = call ?: return
+        if (uri == null) {
+            waiting.resolve(JSObject())
+            return
+        }
+        worker.execute {
+            try {
+                requireForeign(uri)
+                waiting.resolve(JSObject().put("size", backup.load(context.contentResolver, uri)))
+            } catch (error: Refused) {
+                waiting.reject(error.message)
+            } catch (_: BackupTransfer.TooLarge) {
+                waiting.reject("Dosya 20 MB yedek sınırını aşıyor.")
+            } catch (_: Exception) {
+                waiting.reject("Yedek okunamadı. Dosyayı yeniden seç.")
+            }
         }
     }
 
