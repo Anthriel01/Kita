@@ -1,0 +1,39 @@
+/* `:is(.kword,#kword)`: yalnızca .kword içi, ama kapsayan dialog'un kimlik kurallarından önceliklidir. */
+:is(.kword,#kword){display:flex;flex-direction:column;gap:10px;width:100%;min-width:0;max-width:560px;margin:0 auto;color:var(--ink);overflow-wrap:anywhere}
+:is(.kword,#kword) *{box-sizing:border-box;min-width:0}
+:is(.kword,#kword) [hidden]{display:none!important}
+:is(.kword,#kword) :is(h3,p,ul){margin:0}
+:is(.kword,#kword) p{font-size:14px;line-height:1.5}
+:is(.kword,#kword) :is(input,textarea){width:100%;min-height:44px;margin:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:inherit;font-size:16px;line-height:1.4}
+:is(.kword,#kword) textarea{resize:vertical;max-height:40dvh}
+:is(.kword,#kword) label{display:flex;flex-direction:column;align-items:stretch;gap:4px;font-size:13px;color:var(--muted);cursor:auto}
+:is(.kword,#kword) button{min-height:44px;min-width:44px;padding:6px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.3}
+:is(.kword,#kword) button.kword-primary{border-color:var(--accent);background:var(--accent);color:var(--cta)}
+:is(.kword,#kword) :is(button.kword-danger,button.kword-delete){color:var(--gold)}
+:is(.kword,#kword) :is(button,input,textarea):focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+:is(.kword,#kword) .kword-top{display:flex;flex-wrap:wrap;gap:8px}
+:is(.kword,#kword) #wordQuery{flex:1 1 150px;width:auto}
+:is(.kword,#kword) #wordAdd{flex:0 0 auto}
+:is(.kword,#kword) .kword-box{display:flex;flex-direction:column;gap:8px}
+:is(.kword,#kword) #wordForm{padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+:is(.kword,#kword) .kword-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+:is(.kword,#kword) .kword-filters{display:flex;gap:4px}
+:is(.kword,#kword) .kword-filters button{flex:1;padding:4px;border-color:transparent;background:none;color:var(--muted)}
+:is(.kword,#kword) .kword-filters button[aria-pressed=true]{color:var(--gold);background:var(--panel);box-shadow:inset 0 -2px var(--gold)}
+:is(.kword,#kword) #wordStatus{color:var(--gold)}
+:is(.kword,#kword) #wordStatus:empty{display:none}
+:is(.kword,#kword) :is(#wordCount,.kword-note){font-size:12px;color:var(--muted)}
+:is(.kword,#kword) #wordList{list-style:none;padding:0}
+:is(.kword,#kword) #wordList>li{display:flex;flex-direction:column;gap:6px;padding:12px 0;border-top:1px solid var(--line)}
+:is(.kword,#kword) .kword-head{display:flex;align-items:flex-start;gap:8px}
+:is(.kword,#kword) h3{flex:1;padding-top:9px;font:600 18px/1.4 Georgia,"Times New Roman",serif}
+:is(.kword,#kword) .kword-learned{flex:none}
+:is(.kword,#kword) .kword-learned[aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
+:is(.kword,#kword) .kword-meaning{white-space:pre-wrap}
+:is(.kword,#kword) .kword-empty{color:var(--muted);font-style:italic}
+:is(.kword,#kword) .kword-source{display:flex;align-items:center;justify-content:flex-start;gap:4px;width:100%;padding:6px 0;border:0;background:none;color:var(--muted);text-align:left;font-size:13px}
+:is(.kword,#kword) .kword-source bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:is(.kword,#kword) .kword-source span{flex:none}
+:is(.kword,#kword) .kword-confirm{padding:10px 12px;border:1px solid var(--gold);border-radius:10px}
+:is(.kword,#kword) #wordMore{flex:none}
+@media forced-colors:active{:is(.kword,#kword) button[aria-pressed=true]{border:2px solid Highlight}}

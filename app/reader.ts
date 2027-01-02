@@ -8,6 +8,7 @@ import {createNotes} from './reader-notes.ts'
 import {icon,drawIcons,fileIcon} from './reader-icons.ts'
 import {createContents} from './reader-contents.ts'
 import {rememberBook} from './reader-shelf.ts'
+import {initReadingStats,statsChanged} from './reader-stats.ts'
 import {createQuotes} from './reader-quotes.ts'
 import {readQuotes,writeQuotes} from './quote-store.ts'
 import {entryButton} from './reader-notebook.ts'
@@ -104,6 +105,7 @@ function dispose(){
   clearTimeout(scrollTimer);clearTimeout(resizeTimer);clearInterval(musicTimer)
   capture()
   ready=false;rendering++;key=''
+  statsChanged()
   source?.dispose();source=undefined
   anchor=lookout=seen=undefined;trail=[];visitStart=0;forgotten=false
   pdfView.close()
@@ -146,6 +148,7 @@ function menu(target?:HTMLElement,own=false){
   // Panel kapanınca görünüm uzar; eşleşmeye kaydırılmış sayfa okunmamış satır açmasın.
   if(closingSearch&&searchMoved()&&reach()<Infinity&&area.scrollTop>lookout!.from.top)area.scrollTop=lookout!.from.top
   if(!covered())sight()
+  statsChanged()
 }
 /** Klavyeyle açılan panelde odak ilk denetime geçer. */
 function toggle(panel:HTMLElement,event:MouseEvent){
@@ -218,6 +221,8 @@ async function show(n:number,at=0,exact?:Stop){
   if(!doc||!Number.isInteger(n)||n<0||n>=doc.count){number.value=String(index+1);return}
   const ticket=++rendering
   ready=false;lookout=undefined
+  // Yükleme süresi ve göz atma okuma sayılmaz.
+  statsChanged()
   clearTimeout(scrollTimer)
   if(!quoting.hidden)menu()
   clearHits()
@@ -249,6 +254,7 @@ async function show(n:number,at=0,exact?:Stop){
     if(ticket!==rendering)return
     area.scrollTo(0,exact&&exact.layout===layout()?exact.top:at*span())
     ready=true
+    statsChanged()
     remember();applyLink()
     sight();finder.bound()
     quotes.render()
@@ -260,6 +266,7 @@ async function show(n:number,at=0,exact?:Stop){
     focusMode(false)
     page.replaceChildren()
     notice('Bu sayfa gösterilemedi. Başka bir sayfa veya dosya seç.')
+    statsChanged()
   }
 }
 function shelve(doc:DocumentSource){
@@ -327,6 +334,7 @@ function adopt(){
   // Yeni konum açık görünümde başlar; eski yere dönüş görünümü değiştirmez.
   trail=trail.slice(0,visitStart).concat({...stop,visit:false,graphic:false})
   capture();remember()
+  statsChanged()
   notice()
   drawTrail();finder.bound();contents.draw();applyLink()
 }
@@ -561,7 +569,8 @@ export async function openDocument(file:File,player:ReaderHost,target?:Target){
   }
 }
 area.onscroll=()=>{clearTimeout(scrollTimer);scrollTimer=window.setTimeout(()=>capture(true),200)}
-dialog.onclose=()=>{revision++;dispose();notice()}
+// Kapanış olayı bir kare sonra gelir; o arada yeni belge açıldıysa ona dokunulmaz.
+dialog.onclose=()=>{if(dialog.open)return;revision++;dispose();notice()}
 dialog.oncancel=e=>{
   // Escape önce açık paneli, sonra odaklı okumayı, en son belgeyi kapatır.
   if(dismiss()||focusMode(false))e.preventDefault()
@@ -708,3 +717,5 @@ dialog.addEventListener('keydown',e=>{
   }
   if((e.ctrlKey||e.metaKey)&&e.key==='f'){e.preventDefault();btn('docFind').click()}
 })
+// Yalnızca görünür biçimde okunan gerçek sayfa sayılır: yükleme, göz atma ve açık panel sayılmaz.
+initReadingStats(()=>dialog.open&&ready&&key&&!anchor&&!covered()?key:undefined)

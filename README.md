@@ -19,6 +19,9 @@ Kıta, Witcher kitaplarını okurken bulunduğun sahnenin atmosferine göre müz
 - Metne bir kez dokunmak çubukları gizler, tekrar dokunmak geri getirir. Telefonun durum ve gezinme çubukları yerinde kalır.
 - **İçindekiler** belgenin kendi başlıklarını gösterir. İleridekiler, sen istemedikçe listelenmez.
 - **Kitaplık** yalnızca Kıta’da açtığın belgeleri tutar: son okunanlar, favoriler, listeler, notlar. Klasörü kendiliğinden taramaz. Son dosya oturum boyunca hazırdır; diğerlerini istersen cihazda kopya saklayarak veya yeniden seçerek açarsın.
+- Rafta ad, elle girdiğin yazar ve seri adıyla arayabilir, liste veya ızgara görünümü ve seri sırası seçebilirsin. Belge seçeneklerindeki **Bilgi ve kapak** ile kapağı bir görselden veya belgenin ilk sayfasından kendin eklersin.
+- **Kitaplık → ••• → Okuma süresi** isteğe bağlıdır ve kapalı başlar. Açarsan ekranda okunan sürenin yaklaşık toplamı yalnızca bu cihazda tutulur.
+- **Kitaplık → ••• → Sözcükler** kelime defteridir. Okurken seçtiğin sözcüğü **Deftere ekle** ile veya buradan elle yazarsın; anlamı sen girersin. Kaynak sayfaya göz atmak konumunu ve müziği değiştirmez.
 - **Kitaplık → Klasörden aç** senin seçtiğin klasörün doğrudan içindeki desteklenen dosyaları listeler; adla arar, türe göre süzer. Yalnızca dokunduğun dosya okunur; klasör izni ve dosya listesi saklanmaz.
 - **Aa** yalnızca görünümü değiştirir: boyut ve zemin; metin belgelerinde yazı ailesi, satır aralığı ve metin genişliği.
 - Büyüteç açık sayfada veya **Belgede ara** ile kaldığın yere kadar Türkçe arar. EPUB, TXT, Markdown, DOCX gibi uzun metinlerde sınır ekranda gördüğün son satırdır; PDF’de kaldığın sayfadır. İlerisi, sen **Tüm belge**yi seçmedikçe taranmaz ve vurgulanmaz.
@@ -27,7 +30,7 @@ Kıta, Witcher kitaplarını okurken bulunduğun sahnenin atmosferine göre müz
 - Alttaki tek **ayraç** düğmesi sayfayı işaretleme, not ve ayraç listesini birlikte açar. Nota karakter etiketi ve o anki parçayı ekleyebilirsin. Eşlenmiş PDF’de sahne bilgisi de saklanır.
 - Metni seçince dört renkle vurgulayabilir, vurgusuz alıntılayabilir veya not ekleyebilirsin. PDF’de **Metin görünümü** gerekir.
 - **Kitaplık → Notlar** bütün belgelerin ayraç notlarını, alıntılarını ve vurgularını bir yerde toplar; Türkçe arar, belgeye ve türe göre süzer. Bir kayda dokununca o sayfaya göz atarsın; kaldığın yer değişmez.
-- **Kitaplık → Yedekleme** konumları, ayraçları, notları ve alıntıları bir JSON dosyasına aktarır ve geri alır. Dosya **şifresizdir**. Belge adları yalnızca sen işaretlersen eklenir, belgelerin kendisi hiç eklenmez. İçe aktarma yalnızca eksikleri ekler; çakışmada bu cihazdaki hali kalır.
+- **Kitaplık → Yedekleme** konumları, ayraçları, notları ve alıntıları bir JSON dosyasına aktarır ve geri alır. Dosya **şifresizdir**. Belge adları yalnızca sen işaretlersen eklenir, belgelerin kendisi hiç eklenmez. Yazar ve seri bilgisi, kapaklar, okuma süresi ve kelime defteri yedeğe **girmez**. İçe aktarma yalnızca eksikleri ekler; çakışmada bu cihazdaki hali kalır.
 - Aynı dosyayı yeniden seçince konum, ayraçlar, notlar ve alıntılar bu cihazda geri gelir. Dosya adı, içeriği ve notların sunucuya gönderilmez.
 - Nota düğmesi ana ekrandaki müziği kontrol eder. Otomatik sayfa kapalıysa PDF’nin belge menüsünde **… ile sayfayı eşle** seçeneği kullanılabilir. Yalnızca aynı baskı ve sayfa düzeninde etkinleştir.
 

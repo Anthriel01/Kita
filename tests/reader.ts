@@ -379,6 +379,23 @@ scenario('Hızlı gezinme ve art arda açılan dosyalarda son istek kazanır',as
 
 // ---------------------------------------------------------------- Bozuk dosyalar
 
+scenario('Kapatır kapatmaz açılan belge, gecikmiş kapanış olayıyla silinmez',async page=>{
+  await open(page,save('onceki.txt','önceki belge'))
+  await shows(page,'önceki belge')
+  await page.evaluate(()=>{
+    // Kapanış olayı sonraki karede gelir; yeni belge ondan önce açılır.
+    document.getElementById('docClose')!.click()
+    const data=new DataTransfer(),input=document.getElementById('documentFile') as HTMLInputElement
+    data.items.add(new File(['sonraki belge'],'sonraki.txt'))
+    input.files=data.files
+    input.dispatchEvent(new Event('change'))
+  })
+  await page.evaluate(async()=>{for(let i=0;i<3;i++)await new Promise(resolve=>requestAnimationFrame(resolve))})
+  await shows(page,'sonraki belge')
+  assert.equal(await page.textContent('#docName'),'sonraki.txt')
+  assert.equal(await isOpen(page),true)
+})
+
 scenario('Bozuk ve güvensiz dosyalar uyarı verir, okuyucu kullanılabilir kalır',async page=>{
   await refused(page,save('bozuk.pdf','%PDF-1.4\nbozuk veri'))
   const book=pack(epubParts(chapters('Sağlam bölüm')),0)
@@ -435,6 +452,7 @@ scenario('PDF konumu ve ayraçlar yenilemeden sonra kalır',async page=>{
   await marksPanel(page)
   await page.click('#docMarks .mark-toggle')
   await jump(page,3)
+  await record(page)
   await start(page)
   await open(page,file)
   await at(page,3)
@@ -1577,6 +1595,8 @@ const pick=(page:Page,text:string,nth=0)=>page.evaluate(([wanted,skip])=>{
   }
   throw Error('Seçilecek metin yok: '+wanted)
 },[text,nth] as const)
+/** Yeniden açılışta vurgular metinden bir kare sonra boyanır. */
+const repainted=(page:Page)=>page.waitForFunction(()=>[...(CSS as any).highlights].some(([,set]:[string,Set<Range>])=>set.size))
 /** Boyalı aralıkların sayfa düz metnindeki başlangıçları. */
 const offsets=(page:Page)=>page.evaluate(()=>[...(CSS as any).highlights].flatMap(([,set]:[string,Set<Range>])=>[...set].map(r=>{
   const before=document.createRange()
@@ -1648,6 +1668,7 @@ scenario('Seçimden vurgu ve alıntı saklanır; arama, yeniden açma ve sayfa n
   await start(page)
   await open(page,file)
   await shows(page,'Ortak cümle')
+  await repainted(page)
   assert.deepEqual(await painted(page),{green:['Irmak kıyısında'],yellow:['Son sözler']})
   await marksPanel(page)
   assert.equal(await page.locator('#docMarks .mark-go').count(),1)
@@ -1984,6 +2005,7 @@ scenario('PDF metninde yinelenen sözcüğün vurgusu doğru yerde kalır; arama
   await drawn(page)
   await fileMenu(page);await page.check('#pdfText')
   await shows(page,'sazlik')
+  await repainted(page)
   assert.deepEqual(await offsets(page),[second])
 })
 
@@ -2705,3 +2727,446 @@ scenario('Android klasör akışı dosyayı okur, oturumu kapatır; hata, vazge�
   assert.deepEqual(await calls(),['pickFolder','closeFolder s4'])
   assert.equal(await isOpen(page),false)
 },{width:320,height:700})
+
+// ---------------------------------------------------------------- Katalog, kapak, okuma süresi, sözcükler
+
+const bookNames=(page:Page)=>page.locator('#shelfBody .shelf-go bdi').allTextContents()
+const heading=(page:Page)=>page.textContent('#shelfTitle')
+const local=(page:Page,key:string)=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)??'null'),key)
+const bookRow=(page:Page,name:string)=>page.locator('#shelfBody .shelf-item').filter({has:page.locator('bdi',{hasText:name})})
+async function toShelf(page:Page,path:string,ready:(page:Page)=>Promise<unknown>){
+  await open(page,path)
+  await ready(page)
+  await close(page)
+}
+/** Belge seçenekleri → Bilgi ve kapak. */
+async function info(page:Page,name:string){
+  await bookRow(page,name).locator('.shelf-more').click()
+  await page.click('#shelfInfo')
+  await page.waitForSelector('#shelfCatalog form')
+}
+async function saveInfo(page:Page){
+  await page.click('.catalog-save')
+  await page.waitForSelector('#shelfCatalog',{state:'detached'})
+  assert.equal(await page.textContent('#shelfStatus'),'Bilgiler kaydedildi.')
+  assert.equal(await heading(page),'Belge seçenekleri')
+}
+/** Cihazda saklanan kapaklar. */
+const covers=(page:Page)=>page.evaluate(async()=>{
+  if(!(await indexedDB.databases()).some(d=>d.name==='kita-catalog'))return []
+  const db=await new Promise<IDBDatabase>(ok=>{const request=indexedDB.open('kita-catalog');request.onsuccess=()=>ok(request.result)})
+  const rows=await new Promise<{key:string,blob:Blob}[]>(ok=>{
+    const request=db.transaction('covers').objectStore('covers').getAll()
+    request.onsuccess=()=>ok(request.result)
+  })
+  db.close()
+  return Promise.all(rows.map(async({key,blob})=>{
+    const bitmap=await createImageBitmap(blob)
+    return {key,type:blob.type,width:bitmap.width,height:bitmap.height}
+  }))
+})
+const uncovered=(page:Page)=>page.waitForFunction(async()=>{
+  const db=await new Promise<IDBDatabase>(ok=>{const request=indexedDB.open('kita-catalog');request.onsuccess=()=>ok(request.result)})
+  const count=await new Promise<number>(ok=>{const request=db.transaction('covers').objectStore('covers').count();request.onsuccess=()=>ok(request.result)})
+  db.close()
+  return count===0
+})
+const coverShown=(page:Page,name:string)=>page.waitForFunction(wanted=>{
+  const item=[...document.querySelectorAll('#shelfBody .shelf-item')].find(li=>li.querySelector('bdi')?.textContent===wanted)
+  const img=item?.querySelector<HTMLImageElement>('.catalog-art.is-loaded img')
+  return !!img&&img.naturalWidth>0&&img.getBoundingClientRect().height>0
+},name)
+/** Tarayıcıda üretilen düz görsel; kapak seçimi için. */
+const picture=async(page:Page,width:number,height:number)=>({name:'kapak.png',mimeType:'image/png',buffer:Buffer.from(await page.evaluate(([w,h])=>{
+  const canvas=Object.assign(document.createElement('canvas'),{width:w,height:h}),context=canvas.getContext('2d')!
+  context.fillStyle='#31523f';context.fillRect(0,0,w,h)
+  context.fillStyle='#e8d9a8';context.fillRect(w/8,h/5,w*3/4,h/12)
+  return canvas.toDataURL('image/png').split(',')[1]
+},[width,height] as const),'base64')})
+
+scenario('Rafta ad, yazar ve seriyle aranır; ızgara ve seri sırası hatırlanır; bilgi adımı kaydeder ve geri döner',async page=>{
+  for(const name of ['Irmak 2.txt','Irmak 1.txt','Ova.txt'])
+    await toShelf(page,save(name,name+' '+SECRET),p=>shows(p,name))
+  await openShelf(page)
+  assert.deepEqual(await bookNames(page),['Ova.txt','Irmak 1.txt','Irmak 2.txt'])
+
+  await info(page,'Irmak 2.txt')
+  assert.equal(await page.locator('.catalog-first').isVisible(),false,'sayfasız türde ilk sayfa kapağı önerildi')
+  await page.fill('.catalog-author','İlkay Su')
+  await page.fill('.catalog-series','Nehir')
+  await page.fill('.catalog-sequence','2')
+  await saveInfo(page)
+  assert.equal(await focused(page),'shelfInfo')
+  await page.click('#shelfBack')
+  await info(page,'Irmak 1.txt')
+  await page.fill('.catalog-series','Nehir')
+  await page.fill('.catalog-sequence','1')
+  await saveInfo(page)
+  await page.click('#shelfBack')
+  assert.equal(await bookRow(page,'Irmak 2.txt').locator('.catalog-meta').textContent(),'İlkay Su · Nehir 2')
+
+  // Geçersiz bilgi yazılmaz; Escape yalnızca bilgi adımından çıkar.
+  await info(page,'Ova.txt')
+  await page.fill('.catalog-sequence','abc')
+  await page.click('.catalog-save')
+  assert.match(await page.textContent('.catalog-status')??'',/0 ile 9999/)
+  await page.fill('.catalog-sequence','3')
+  await page.click('.catalog-save')
+  assert.match(await page.textContent('.catalog-status')??'',/seri adını/)
+  await page.keyboard.press('Escape')
+  assert.equal(await heading(page),'Belge seçenekleri')
+  await page.click('#shelfBack')
+  assert.equal(Object.keys(await local(page,'catalog-v1')).length,2)
+
+  await page.fill('.catalog-search','ilkay')
+  assert.deepEqual(await bookNames(page),['Irmak 2.txt'])
+  await page.fill('.catalog-search','NEHİR')
+  assert.deepEqual(await bookNames(page),['Irmak 1.txt','Irmak 2.txt'])
+  await page.fill('.catalog-search','bulunmaz')
+  assert.equal(await page.textContent('.catalog-none'),'Eşleşen belge yok.')
+  await page.press('.catalog-search','Escape')
+  assert.equal(await page.inputValue('.catalog-search'),'')
+  assert.equal(await shelfOpen(page),true)
+  await page.click('.catalog-order')
+  await page.click('.catalog-layout')
+  assert.deepEqual(await bookNames(page),['Irmak 1.txt','Irmak 2.txt','Ova.txt'])
+  assert.equal(await page.getAttribute('.catalog','data-layout'),'grid')
+
+  await page.fill('.catalog-search','ova')
+  await start(page)
+  await openShelf(page)
+  assert.equal(await page.inputValue('.catalog-search'),'','arama saklandı')
+  assert.equal(await page.getAttribute('.catalog','data-layout'),'grid')
+  assert.equal(await page.getAttribute('.catalog-order','aria-pressed'),'true')
+  assert.deepEqual(await bookNames(page),['Irmak 1.txt','Irmak 2.txt','Ova.txt'])
+
+  await bookRow(page,'Ova.txt').locator('.shelf-star').click()
+  await page.click('#shelfTabFavorites')
+  assert.deepEqual(await bookNames(page),['Ova.txt'])
+  assert.equal(await page.locator('.catalog-search').count(),1)
+  await page.click('#shelfTabLists')
+  await page.fill('#shelfListName','Okunacak')
+  await page.click('#shelfListCreate')
+  await page.click('#shelfTabRecent')
+  await bookRow(page,'Irmak 1.txt').locator('.shelf-more').click()
+  await page.check('.shelf-assign')
+  await page.click('#shelfBack')
+  await page.click('#shelfTabLists')
+  await page.locator('.shelf-list').click()
+  assert.equal(await page.locator('.catalog-search').count(),1)
+  assert.deepEqual(await bookNames(page),['Irmak 1.txt'])
+  assert.equal(await page.evaluate(()=>document.activeElement?.classList.contains('shelf-go')),true,'listede odak ilk belgede değil')
+  await page.locator('.shelf-unlist').click()
+  assert.deepEqual(await bookNames(page),[])
+})
+
+scenario('Kapak sentetik PDF’in ilk sayfasından ve seçilen görselden gelir; yenilemede durur, kaldırınca ve temizleyince silinir',async page=>{
+  const file=save('kapakli.pdf',pdf(2))
+  await toShelf(page,file,drawn)
+  await openShelf(page)
+  await info(page,'kapakli.pdf')
+  await page.click('.catalog-first')
+  await page.locator('.catalog-status').filter({hasText:'Kapak hazır'}).waitFor()
+  assert.deepEqual(await covers(page),[],'kaydetmeden yazıldı')
+  await saveInfo(page)
+  const [first]=await covers(page)
+  assert.equal(first.type,'image/jpeg')
+  assert(first.width>=200&&first.width<=360&&first.height<=540,JSON.stringify(first))
+  await page.click('#shelfBack')
+  await coverShown(page,'kapakli.pdf')
+
+  await start(page)
+  await openShelf(page)
+  await coverShown(page,'kapakli.pdf')
+  await info(page,'kapakli.pdf')
+  assert.equal(await page.locator('.catalog-first').isVisible(),false)
+  assert.match(await page.textContent('.catalog-hint')??'',/önce belgeyi aç/)
+  // Dosya seçiciden vazgeçmek `cancel` yayar; bilgi adımı kapanmamalı.
+  await page.locator('.catalog-file').evaluate(input=>input.dispatchEvent(new Event('cancel',{bubbles:true})))
+  assert.equal(await heading(page),'Bilgi ve kapak')
+  await page.setInputFiles('.catalog-file',{name:'sahte.png',mimeType:'image/png',buffer:Buffer.from('bu bir görsel değil')})
+  await page.locator('.catalog-status').filter({hasText:'JPEG'}).waitFor()
+  await page.setInputFiles('.catalog-file',await picture(page,600,900))
+  await page.locator('.catalog-status').filter({hasText:'Kapak hazır'}).waitFor()
+  await saveInfo(page)
+  assert.deepEqual((await covers(page)).map(c=>[c.width,c.height]),[[360,540]])
+  // Kaydetmeden çıkılan kaldırma kapağı silmez.
+  await page.click('#shelfInfo')
+  await page.click('.catalog-remove')
+  await page.click('#shelfBack')
+  assert.equal((await covers(page)).length,1)
+
+  await page.click('#shelfRemove')
+  assert.match(await page.textContent('#shelfBody')??'',/yazar ve seri bilgisi, kapak/)
+  await page.click('#shelfConfirm')
+  await uncovered(page)
+  assert.equal(await local(page,'catalog-v1'),null)
+
+  await page.click('#shelfClose')
+  await toShelf(page,file,drawn)
+  await openShelf(page)
+  await info(page,'kapakli.pdf')
+  await page.fill('.catalog-author','Yazar Adı')
+  await page.setInputFiles('.catalog-file',await picture(page,60,90))
+  await page.locator('.catalog-status').filter({hasText:'Kapak hazır'}).waitFor()
+  await saveInfo(page)
+  await page.click('#shelfBack')
+  await page.click('#shelfClear')
+  assert.match(await page.textContent('#shelfBody')??'',/yazar ve seri bilgileri, kapaklar/)
+  await page.click('#shelfConfirm')
+  await uncovered(page)
+  assert.equal(await local(page,'catalog-v1'),null)
+})
+
+async function extra(page:Page,entry:'shelfStatsOpen'|'shelfWordsOpen'){
+  if(!await shelfOpen(page))await openShelf(page)
+  await page.click('#shelfMore')
+  await page.click('#'+entry)
+}
+const counted=async(page:Page)=>{
+  // Bir dakikadan az birikmiş süre sayfa gizlenince diske yazılır.
+  await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')))
+  const stats=await local(page,'stats-v1')
+  return Object.values((stats?.days??{}) as Record<string,Record<string,number>>)
+    .flatMap(day=>Object.values(day)).reduce((a,b)=>a+b,0)/1000
+}
+
+scenario('Okuma süresi kapalı başlar; yalnız ekranda okunan gerçek sayfa sayılır, boşta durur ve onayla silinir',async page=>{
+  await page.clock.install()
+  await start(page)
+  const file=save('sure.pdf',pdf(3))
+  await open(page,file);await drawn(page)
+  await page.clock.runFor(60_000)
+  await close(page)
+  assert.equal(await local(page,'stats-v1'),null,'açılmadan kayıt yazıldı')
+
+  await extra(page,'shelfStatsOpen')
+  assert.equal(await heading(page),'Okuma süresi')
+  assert.match(await page.textContent('#statsState')??'',/kapalı/)
+  await page.click('#statsToggle')
+  assert.equal((await local(page,'stats-v1')).on,true)
+  await page.clock.runFor(60_000)
+  assert.equal(await counted(page),0,'kitaplık açıkken sayıldı')
+  await page.click('#shelfClose')
+
+  await open(page,file);await drawn(page)
+  // Dokunulmadan on dakika: yalnız boşta kalma sınırı kadar sayılır.
+  await page.clock.runFor(600_000)
+  await close(page)
+  const idle=await counted(page)
+  assert(idle>=170&&idle<=185,'boşta: '+idle)
+
+  await open(page,file);await drawn(page)
+  await page.clock.runFor(60_000)
+  await options(page)
+  await page.clock.runFor(60_000) // Açık panel sayılmaz.
+  await page.click('#docPrefs')
+  await marksPanel(page)
+  await page.click('#docMarks .mark-new')
+  await page.click('#docEditSave')
+  await jump(page,2);await drawn(page)
+  await marksPanel(page)
+  await page.click('#docMarks .mark-go')
+  await page.waitForFunction(()=>document.querySelector('#docPreview')!.textContent!.includes('kaldığın yer: sayfa 2'))
+  await page.clock.runFor(60_000) // Göz atma sayılmaz.
+  await page.click('#docHome');await at(page,2);await drawn(page)
+  await page.clock.runFor(30_000)
+  await close(page)
+  await page.clock.runFor(60_000)
+  const read=await counted(page)-idle
+  assert(read>=85&&read<=110,'okuma: '+read)
+
+  await extra(page,'shelfStatsOpen')
+  assert.match(await page.textContent('#statsBooks')??'',/sure\.pdf/)
+  assert.match(await page.textContent('#statsToday')??'',/4 dk/)
+  await page.click('#statsClear')
+  await page.click('#statsCancel')
+  assert((await counted(page))>0)
+  await page.click('#statsClear')
+  await page.click('#statsConfirm')
+  assert.equal(await counted(page),0)
+  assert.equal((await local(page,'stats-v1')).on,true)
+  await page.click('#shelfBack')
+  assert.equal(await heading(page),'Diğer')
+  await page.click('#shelfBack')
+  assert.equal(await heading(page),'Kitaplık')
+  assert.equal(await focused(page),'shelfMore')
+})
+
+scenario('Seçilen sözcük deftere girer, çalışılır ve düzenlenir; kaynağa göz atmak konumu, müziği ve yedeği değiştirmez',async page=>{
+  const file=save('sozluk.epub',story())
+  await open(page,file)
+  await shows(page,'Ortak cümle')
+  await pick(page,'Irmak')
+  await page.click('#quoteWord')
+  await page.waitForSelector('#docQuotes',{state:'hidden'})
+  assert.match(await page.textContent('#docNotice')??'',/deftere eklendi/)
+  await pick(page,'Irmak')
+  await page.click('#quoteWord')
+  await page.locator('#docNotice').filter({hasText:'zaten defterde'}).waitFor()
+  const stored=await local(page,'words-v1')
+  assert.deepEqual(stored.map((w:{word:string,source:{page:number}})=>[w.word,w.source.page]),[['Irmak',0]])
+  for(const other of ['Ilgaz','sozluk.epub',SECRET])assert.equal(JSON.stringify(stored).includes(other),false,'sözcükle saklandı: '+other)
+  await jump(page,3)
+  await shows(page,'Üçüncü satırı')
+  await close(page)
+  commands=[]
+
+  await extra(page,'shelfWordsOpen')
+  assert.equal(await heading(page),'Sözcükler')
+  assert.equal(await page.locator('#wordList>li').count(),1)
+  assert.equal((await page.textContent('#shelfWords'))!.includes('Üçüncü'),false)
+  await page.click('.kword-edit')
+  await page.press('.kword-meaning-input','Escape')
+  assert.equal(await heading(page),'Sözcükler','Escape adımı kapattı')
+  await page.click('.kword-edit')
+  await page.fill('.kword-meaning-input','akarsu')
+  await page.click('.kword-save')
+  await page.click('#wordAdd')
+  await page.fill('#wordNew','vadi')
+  await page.fill('#wordNewMeaning','iki yamaç arası')
+  await page.click('#wordNewSave')
+  await page.click('.kword-learned[aria-label="Öğrendim: Irmak"]')
+  const listed=()=>page.locator('#wordList h3').allTextContents()
+  await page.click('#wordFilterReview')
+  assert.deepEqual(await listed(),['vadi'])
+  await page.click('#wordFilterLearned')
+  assert.deepEqual(await listed(),['Irmak'])
+  await page.click('#wordFilterAll')
+  await page.fill('#wordQuery','yamaç')
+  assert.deepEqual(await listed(),['vadi'])
+  await page.click('.kword-delete')
+  await page.click('.kword-keep')
+  assert.equal((await local(page,'words-v1')).length,2)
+  await page.click('.kword-delete')
+  await page.click('.kword-delete-confirm')
+  await page.fill('#wordQuery','')
+  assert.deepEqual(await listed(),['Irmak'])
+
+  await page.click('.kword-source')
+  await at(page,1)
+  await page.waitForFunction(()=>document.querySelector('#docPreview')!.textContent!.includes('kaldığın yer: sayfa 3'))
+  assert.equal(await shelfOpen(page),false)
+  assert.equal((await record(page)).index,2)
+  assert.deepEqual(commands,[],'göz atma müziği etkiledi')
+  await page.click('#docHome')
+  await at(page,3)
+  await close(page)
+
+  // Yeni oturumda belge bellekte değildir; yeniden seçim adımı sözcüklere geri döner.
+  await start(page)
+  await extra(page,'shelfWordsOpen')
+  assert.equal(await page.textContent('.kword-meaning'),'akarsu')
+  await page.click('.kword-source')
+  await page.waitForSelector('#shelfReselect')
+  assert.equal(await heading(page),'Belgeyi seç')
+  await page.click('#shelfBack')
+  assert.equal(await heading(page),'Sözcükler')
+  await page.click('.kword-source')
+  const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.click('#shelfReselect')])
+  await chooser.setFiles(file)
+  await at(page,1)
+  await page.waitForFunction(()=>document.querySelector('#docPreview')!.textContent!.includes('kaldığın yer: sayfa 3'))
+  assert.equal((await record(page)).index,2)
+  await close(page)
+
+  // Yedek; sözcük, okuma süresi ve katalog bilgisini taşımaz.
+  await extra(page,'shelfStatsOpen')
+  await page.click('#statsToggle')
+  await page.click('#shelfBack');await page.click('#shelfBack')
+  await info(page,'sozluk.epub')
+  await page.fill('.catalog-author','Yedeğe Girmeyen Yazar')
+  await saveInfo(page)
+  await page.click('#shelfBack')
+  await page.click('#shelfBackupOpen')
+  const [download]=await Promise.all([page.waitForEvent('download'),page.click('.kbk-export')])
+  const path=join(temporary,'sozluk-yedek.json')
+  await download.saveAs(path)
+  const backup=readFileSync(path,'utf8')
+  for(const local of ['akarsu','Irmak','Yedeğe Girmeyen','stats','catalog','words'])assert.equal(backup.includes(local),false,'yedeğe girdi: '+local)
+})
+
+scenario('Android geri Diğer, Sözcükler ve Okuma süresi adımlarını sırayla kapatır',async page=>{
+  await android(page,save('android-adim.txt','android adım belgesi'))
+  const back=()=>shell(page,s=>s.back())
+  await openShelf(page)
+  await claimed(page,true)
+  for(const entry of ['shelfStatsOpen','shelfWordsOpen'] as const){
+    await extra(page,entry)
+    await back()
+    assert.equal(await heading(page),'Diğer')
+    await back()
+    assert.equal(await heading(page),'Kitaplık')
+    assert.equal(await page.locator('#shelfStats,#shelfWords').count(),0)
+  }
+  await back()
+  await claimed(page,false)
+},{width:320,height:700})
+
+/** Kitaplık yatay taşmaz; görünen düğme ve alanlar parmakla dokunulacak boyda ve ekranın içindedir. */
+async function fitsShelf(page:Page,name:string){
+  const bad=await page.evaluate(()=>{
+    const out:string[]=[]
+    for(const id of ['docShelf','shelfBody']){
+      const holder=document.getElementById(id)!
+      if(holder.scrollWidth>holder.clientWidth+1)out.push('yatay taşma '+id)
+    }
+    for(const node of document.querySelectorAll<HTMLElement>('#docShelf :is(button,input:not([type=checkbox]),textarea)')){
+      if(!node.offsetParent)continue
+      const r=node.getBoundingClientRect()
+      if(r.width<44||r.height<44||r.left<0||r.right>innerWidth+1)out.push((node.id||node.className)+' '+Math.round(r.width)+'x'+Math.round(r.height))
+    }
+    return out
+  })
+  assert.deepEqual(bad,[],name)
+  // Görüntüler yalnız istenince, yok sayılan klasöre yazılır: KITA_SHOTS=1 npm run test:reader
+  if(process.env.KITA_SHOTS)await page.screenshot({path:'.private/ui-1.7/'+page.viewportSize()!.width+'-'+name+'.png'})
+}
+
+for(const viewport of [{width:320,height:640},{width:900,height:760}])
+scenario(viewport.width+' pikselde arama, ızgara, bilgi, okuma süresi ve sözcükler sığar',async page=>{
+  const names=['Irmak Günlükleri Birinci Cilt.pdf','Irmak Günlükleri İkinci Cilt.pdf','uzunbirbelgeadi'.repeat(6)+'.txt']
+  await toShelf(page,save(names[0],pdf(2,()=>'Irmak Gunlukleri I')),drawn)
+  await toShelf(page,save(names[1],pdf(2,()=>'Irmak Gunlukleri II')),drawn)
+  await toShelf(page,save(names[2],'kısa metin'),p=>shows(p,'kısa metin'))
+  await openShelf(page)
+  await info(page,names[0])
+  await page.fill('.catalog-author','Deniz Örnek')
+  await page.fill('.catalog-series','Irmak Günlükleri')
+  await page.fill('.catalog-sequence','1')
+  await page.setInputFiles('.catalog-file',await picture(page,600,900))
+  await page.locator('.catalog-status').filter({hasText:'Kapak hazır'}).waitFor()
+  await fitsShelf(page,'bilgi-ve-kapak')
+  await saveInfo(page)
+  await page.click('#shelfBack')
+  await coverShown(page,names[0])
+  await fitsShelf(page,'liste')
+  await page.click('.catalog-layout')
+  await coverShown(page,names[0])
+  await fitsShelf(page,'izgara')
+  await page.click('#shelfMore')
+  await fitsShelf(page,'diger')
+  await page.click('#shelfStatsOpen')
+  await page.click('#statsToggle')
+  await page.evaluate(()=>{
+    const stats=JSON.parse(localStorage.getItem('stats-v1')!),books=JSON.parse(localStorage.getItem('shelf-v1')!).books
+    const today=new Date()
+    for(let back=0;back<6;back++){
+      const d=new Date(today.getFullYear(),today.getMonth(),today.getDate()-back)
+      const day=[d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-')
+      stats.days[day]={[books[back%books.length].key]:(back*7+12)*60_000}
+    }
+    localStorage.setItem('stats-v1',JSON.stringify(stats))
+    localStorage.setItem('words-v1',JSON.stringify(['menderes','uzunbirsozcuk'.repeat(5)].map((word,i)=>({
+      id:'00000000-0000-4000-8000-00000000000'+i,word,created:i,meaning:i?undefined:'Akarsuyun kıvrılarak çizdiği yol.',
+      source:{key:books[i].key,page:0}}))))
+  })
+  await page.click('#shelfBack')
+  await page.click('#shelfStatsOpen')
+  await fitsShelf(page,'okuma-suresi')
+  await page.click('#shelfBack')
+  await page.click('#shelfWordsOpen')
+  await fitsShelf(page,'sozcukler')
+  await page.click('.kword-edit')
+  await fitsShelf(page,'sozcuk-duzenle')
+},viewport)

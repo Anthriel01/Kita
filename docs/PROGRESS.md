@@ -1,5 +1,14 @@
 # Kıta ilerleme kaydı
 
+## 1.7.0 (versionCode 9)
+
+- Kitaplık: ad, yazar ve seriyle arama; liste/ızgara; seri sırası. Belge seçeneklerinde **Bilgi ve kapak** (elle bilgi; görselden veya ilk sayfadan kapak). Kayıtlar `catalog-v1`, `catalog-view-v1`, IndexedDB `kita-catalog`; raftan kaldırınca ve geçmiş temizlenince silinir.
+- Kitaplık başlığında tek **•••** düğmesi: **Okuma süresi** (isteğe bağlı, kapalı başlar, `stats-v1`) ve **Sözcükler** (`words-v1`). Okuma ekranına yeni kalıcı düğme eklenmedi; alıntı araçlarına **Deftere ekle** geldi.
+- Katalog, süre ve kelimeler yedeğe girmez. Sınırlar [READER.md](READER.md) içinde.
+- Kod: `app/catalog-store.ts`, `app/reader-catalog.ts`, `app/stats-store.ts`, `app/reader-stats.ts`, `app/words-store.ts`, `app/reader-words.ts` ve stilleri; bağlantı `app/reader-shelf.ts`, `app/reader.ts`, `app/reader-quotes.ts`, `tools/reader-build.ts`.
+- Hızlı belge değiştirirken eski pencerenin geciken kapanış olayının yeni belgeyi kapatması düzeltildi. Son koşuda tip denetimi, 185 birim ve paket testi, 8 arayüz kontrolü ve 88 okuyucu testi geçti. Dar ekran ve masaüstü görünümleri kontrol edildi.
+- Mobil paket ve imzalı APK üretildi. Android 15 emülatöründe 1.6.0 üzerine kurulumda PDF konumu, ayracı, favori, çevrimdışı kopya ve Markdown vurgusu korundu. İlk sayfadan ve galeriden kapak, seri, ızgara, süre, sözcük kaydı ve kaynağa göz atma doğrulandı. Kurulu APK ile dağıtım dosyasının SHA-256 değerleri eşleşti. Fiziksel cihaz denenmedi.
+
 ## 1.6.0 (versionCode 8)
 
 - **Kitaplık → Klasörden aç** (Dosya aç’ın yanında): kullanıcının seçtiği klasörün yalnızca doğrudan içindeki desteklenen dosyalar. Türkçe ad araması, tür süzgeci; en fazla 1.000 belge / 5.000 öğe, açma sınırı 80 MB. Yalnızca dokunulan dosya okunur. Kıta klasör iznini kalıcı hale getirmez. Klasör yolu ve liste kaydedilmez. Alt klasöre inilmez, kendiliğinden tarama yok. Okuma ekranı değişmedi.

@@ -24,6 +24,10 @@ Bu üç seçenek hesap anahtarı istemez. Oynat düğmesi dış uygulamayı aça
 
 Kıta müzik indirmez. İstersen [Spotify'da çevrimdışı](https://support.spotify.com/us/article/listen-offline/) erişimi uygulamanın sunduğu şekilde kullan. Çevrimdışı parçalar ve uzaktan oynatma yetkisi Spotify hesabına ve cihaza bağlıdır.
 
+## Cihazda tutulan veriler
+
+Kitaplık bilgisi, yazar ve seri alanları, kapak küçük resimleri, kelime defteri ve isteğe bağlı okuma süresi uygulamanın kendi WebView deposunda kalır. Yeni Android izni gerekmez. Uygulamanın Android otomatik yedeklemesi kapalıdır; uygulamayı kaldırmak veya verisini silmek bunları da siler. Kitaplık yedeği bu dört kaydı içermez. Okuma süresi uygulama içinde ölçülür; Android’in kullanım istatistikleri izni istenmez.
+
 ## Derleme
 
 Node.js 24, JDK 21, Android SDK 36 ile proje kökünde `npm ci` ve `npm run mobile` çalıştır. Gradle için `ANDROID_HOME` ve `JAVA_HOME` ayarlı olmalı. Sonra `android` klasöründe `.\gradlew.bat :app:assembleDebug` çalıştır. APK `app/build/outputs/apk/debug/app-debug.apk` konumunda oluşur. Debug paketi `com.anthriel.kita` kullanır. Yayın sürümü için `:app:assembleRelease` çalıştır ve APK’yı kendi yayın anahtarınla imzala. Ayarlarda gösterilen değerleri kullan. İmzayı değiştirdiğinde Dashboard'da SHA-1 kaydını güncelle.

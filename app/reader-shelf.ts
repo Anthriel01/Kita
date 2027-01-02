@@ -9,6 +9,10 @@ import {icon,drawIcons,fileIcon} from './reader-icons.ts'
 import {createNotebook} from './reader-notebook.ts'
 import {mountBackup} from './reader-backup.ts'
 import {mountFolder} from './reader-folder.ts'
+import {catalogView,mountCatalog,pruneCatalog} from './reader-catalog.ts'
+import {CATALOG_KEY} from './catalog-store.ts'
+import {mountStats} from './reader-stats.ts'
+import {mountWords} from './reader-words.ts'
 import {readQuotes} from './quote-store.ts'
 import type {Target} from './notebook-store.ts'
 
@@ -16,10 +20,12 @@ type Api={choose:(target?:Target)=>void,open:(file:File,target?:Target)=>Promise
 type Tab='recent'|'favorites'|'lists'|'notes'
 /** Dahili açık adım. `from`: geri dönünce odağın gideceği denetim. */
 type Step={from:string}&(
-  {kind:'book',key:string}|{kind:'remove',key:string}|
+  {kind:'book',key:string}|{kind:'info',key:string}|{kind:'remove',key:string}|
   /** `note`: not merkezinden istenen kayıt; belge rafta olmayabilir. */
   {kind:'reselect',key:string,why:string,note?:{target:Target,label:string}}|
-  {kind:'list',id:string}|{kind:'drop-list',id:string}|{kind:'clear'}|{kind:'backup'}|{kind:'folder'})
+  {kind:'list',id:string}|{kind:'drop-list',id:string}|{kind:'clear'}|{kind:'backup'}|{kind:'folder'}|
+  /** `more`: başlıktaki tek menü; okuma süresi ve sözcükler buradan açılır. */
+  {kind:'more'}|{kind:'stats'}|{kind:'words'})
 type Without<T>=T extends unknown?Omit<T,'from'>:never
 
 let api:Api,dialog:HTMLDialogElement|undefined,tab:Tab='recent',steps:Step[]=[]
@@ -37,6 +43,12 @@ function change(edit:(shelf:Shelf)=>void){
   edit(shelf)
   try{localStorage.setItem(SHELF_KEY,JSON.stringify(shelf));return true}
   catch{status('Kitaplık bu cihazda kaydedilemedi.');return false}
+}
+/** Rafta kalmayan belgelerin elle girilen bilgisi ve kapağı da silinir.
+    Hiç bilgi girilmediyse kapak deposu açılmaz. */
+function prune(){
+  try{if(!localStorage.getItem(CATALOG_KEY))return}catch{return}
+  pruneCatalog(load().books.map(b=>b.key))
 }
 const find=(key:string)=>load().books.find(b=>b.key===key)
 const flag=(key:string,name:'favorite'|'offline',on:boolean)=>change(shelf=>{
@@ -66,7 +78,7 @@ async function files<T>(mode:IDBTransactionMode,run:(store:IDBObjectStore)=>IDBR
 export function rememberBook(file:File,key:string,count:number):void{
   if(!isKey(key))return
   memory={key,file}
-  change(shelf=>remember(shelf,{key,name:file.name,size:file.size,type:file.type,count},Date.now()))
+  if(change(shelf=>remember(shelf,{key,name:file.name,size:file.size,type:file.type,count},Date.now())))prune()
   if(dialog?.open)draw()
 }
 
@@ -119,7 +131,9 @@ function push(step:Without<Step>){
   status('')
   draw()
   // Onay adımlarında odak güvenli seçenekte başlar.
-  ;(el('shelfBody').querySelector<HTMLElement>('#shelfCancel')??el('shelfBody').querySelector<HTMLElement>('button:not([hidden])')??el('shelfTitle')).focus()
+  // Liste adımında arama çubuğu değil ilk belge odaklanır.
+  const first=(selector:string)=>el('shelfBody').querySelector<HTMLElement>(selector)
+  ;(first('#shelfCancel')??first('.shelf-go')??first('button:not([hidden])')??el('shelfTitle')).focus()
 }
 
 function build(root:HTMLDialogElement){
@@ -127,6 +141,7 @@ function build(root:HTMLDialogElement){
     node('div',{className:'shelf-head'},
       button('back','',()=>void shelfBack(),{id:'shelfBack',ariaLabel:'Geri',title:'Geri'},'arrow-left'),
       node('h2',{id:'shelfTitle',tabIndex:-1}),
+      button('more-menu','',()=>push({kind:'more'}),{id:'shelfMore',ariaLabel:'Diğer: Okuma süresi ve Sözcükler',title:'Diğer'},'ellipsis'),
       button('close','',()=>root.close(),{id:'shelfClose',ariaLabel:'Kitaplığı kapat',title:'Kapat'},'x')),
     node('div',{id:'shelfTop'},
       node('div',{id:'shelfOpeners'},
@@ -152,7 +167,8 @@ function build(root:HTMLDialogElement){
     e.preventDefault();e.stopPropagation()
     shelfBack()
   })
-  root.addEventListener('cancel',e=>{e.preventDefault();shelfBack()})
+  // İçerideki dosya seçiciden vazgeçmek de `cancel` yayar; yalnızca dialogun kendisi geri adımdır.
+  root.addEventListener('cancel',e=>{if(e.target!==root)return;e.preventDefault();shelfBack()})
   root.addEventListener('close',()=>{if(!root.open){steps=[];busy=false;ticket++;release()}})
 }
 
@@ -234,6 +250,7 @@ function bookStep(book:Book,shelf:Shelf){
     button('resume','Devam et',()=>void resume(book.key),{id:'shelfResume'},fileIcon(extensionOf(book.name))),
     button('favorite',book.favorite?'Favorilerden çıkar':'Favorilere ekle',()=>{flag(book.key,'favorite',!book.favorite);draw()},
       {id:'shelfFavorite',ariaPressed:String(!!book.favorite)},'star'),
+    button('info','Bilgi ve kapak',()=>push({kind:'info',key:book.key}),{id:'shelfInfo'},'image'),
     assign,offline,
     button('remove','Raftan kaldır',()=>push({kind:'remove',key:book.key}),{id:'shelfRemove'},'trash'),
   ]
@@ -241,13 +258,20 @@ function bookStep(book:Book,shelf:Shelf){
 
 const cancel=()=>button('cancel','Vazgeç',()=>void shelfBack(),{id:'shelfCancel'})
 const accept=(label:string,action:()=>void)=>button('confirm',label,action,{id:'shelfConfirm',className:'shelf-danger'})
+function entry(id:string,label:string,hint:string,symbol:string,action:()=>void){
+  const made=button(id,'',action,{id,className:'shelf-list'},symbol)
+  made.append(node('span',{},node('bdi',{},label),node('small',{},hint)))
+  return node('li',{className:'shelf-item'},made)
+}
+/** Arama, görünüm ve seri sırası katalog modülünde; satırlar burada çizilir. */
+const catalog=(books:Book[],empty:string,listId?:string)=>catalogView(books,shown=>rows(shown,empty,listId))
 
 function content(shelf:Shelf,step:Step|undefined):[string,Node[]]{
   const books=[...shelf.books].sort((a,b)=>b.opened-a.opened)
   if(!step){
     if(tab==='notes')return ['Kitaplık',notebook.refresh(shelf)]
-    if(tab==='recent')return ['Kitaplık',[rows(books,'Henüz belge yok. Kıta’da açtığın dosyalar burada görünür.')]]
-    if(tab==='favorites')return ['Kitaplık',[rows(books.filter(b=>b.favorite),'Favori yok. Bir belgenin yıldızına dokun.')]]
+    if(tab==='recent')return ['Kitaplık',[catalog(books,'Henüz belge yok. Kıta’da açtığın dosyalar burada görünür.')]]
+    if(tab==='favorites')return ['Kitaplık',[catalog(books.filter(b=>b.favorite),'Favori yok. Bir belgenin yıldızına dokun.')]]
     const lists=shelf.lists.map(list=>node('li',{className:'shelf-item'},
       button('list:'+list.id,'',()=>push({kind:'list',id:list.id}),{className:'shelf-list'},'list')))
     lists.forEach((item,i)=>item.querySelector('button')!.append(
@@ -258,7 +282,7 @@ function content(shelf:Shelf,step:Step|undefined):[string,Node[]]{
   if(step.kind==='list'){
     const list=shelf.lists.find(l=>l.id===step.id)!
     const members=list.keys.flatMap(key=>shelf.books.filter(b=>b.key===key))
-    return [list.name,[rows(members,'Bu liste boş. Bir belgenin seçeneklerinden ekleyebilirsin.',list.id),
+    return [list.name,[catalog(members,'Bu liste boş. Bir belgenin seçeneklerinden ekleyebilirsin.',list.id),
       button('list-delete','Listeyi sil',()=>push({kind:'drop-list',id:list.id}),{id:'shelfListDelete'},'trash')]]
   }
   if(step.kind==='drop-list'){
@@ -273,12 +297,18 @@ function content(shelf:Shelf,step:Step|undefined):[string,Node[]]{
   if(step.kind==='clear'){
     const all=button('confirm-all','Listeleri de sil',()=>void clear(true),{id:'shelfConfirmAll',className:'shelf-danger'})
     return ['Geçmişi temizle',[
-      node('p',{},'Raftaki belge adları, favoriler, liste üyelikleri ve çevrimdışı kopyalar silinir.'),
+      node('p',{},'Raftaki belge adları, favoriler, liste üyelikleri, elle girdiğin yazar ve seri bilgileri, kapaklar ve çevrimdışı kopyalar silinir.'),
       node('p',{},'Okuma konumları, ayraçlar, notlar ve alıntılar durur. Onları belge açıkken belge menüsünden silebilirsin.'),
+      node('p',{},'Sözcükler ve okuma süresi de durur; kendi ekranlarından silinir.'),
       accept('Geçmişi temizle',()=>void clear(false)),...shelf.lists.length?[all]:[],cancel()]]
   }
   if(step.kind==='backup')return ['Yedekleme',[node('div',{id:'shelfBackup'})]]
   if(step.kind==='folder')return ['Klasörden aç',[node('div',{id:'shelfFolder'})]]
+  if(step.kind==='more')return ['Diğer',[node('ul',{className:'shelf-items'},
+    entry('shelfStatsOpen','Okuma süresi','İsteğe bağlı kayıt; yalnızca bu cihazda.','clock',()=>push({kind:'stats'})),
+    entry('shelfWordsOpen','Sözcükler','Deftere eklediklerin; anlam, tekrar ve kaynak sayfa.','book-a',()=>push({kind:'words'})))]]
+  if(step.kind==='stats')return ['Okuma süresi',[node('div',{id:'shelfStats'})]]
+  if(step.kind==='words')return ['Sözcükler',[node('div',{id:'shelfWords'})]]
   if(step.kind==='reselect'&&step.note){
     const {target,label}=step.note
     return ['Belgeyi seç',[
@@ -289,8 +319,9 @@ function content(shelf:Shelf,step:Step|undefined):[string,Node[]]{
   }
   const book=shelf.books.find(b=>b.key===step.key)!
   if(step.kind==='book')return ['Belge seçenekleri',bookStep(book,shelf)]
+  if(step.kind==='info')return ['Bilgi ve kapak',[node('div',{id:'shelfCatalog'})]]
   if(step.kind==='remove')return ['Raftan kaldır',[
-    node('p',{},node('bdi',{},book.name),' raftan kaldırılacak. Favori, liste üyeliği ve varsa çevrimdışı kopya silinir.'),
+    node('p',{},node('bdi',{},book.name),' raftan kaldırılacak. Favori, liste üyeliği, yazar ve seri bilgisi, kapak ve varsa çevrimdışı kopya silinir.'),
     node('p',{},'Okuma konumu, ayraçlar, notlar ve alıntılar durur.'),
     accept('Raftan kaldır',()=>void remove(book.key)),cancel()]]
   return ['Yeniden seç',[
@@ -314,6 +345,7 @@ function draw(){
   el('shelfTitle').dataset.focus='title'
   // Yedekleme görünümü kendi Geri düğmesini getirir; iki tane gösterilmez.
   el('shelfBack').hidden=!step||step.kind==='backup'
+  el('shelfMore').hidden=!!step
   el('shelfTop').hidden=!!step
   el('shelfFoot').hidden=!!step
   // Not merkezinde yer aramaya ve sonuçlara kalır.
@@ -337,6 +369,27 @@ function draw(){
       // İçe aktarılan raf kaydı cihazdaki kopyalarla yeniden eşitlenir.
       changed:()=>void reconcile()
     })
+  }
+  if(step?.kind==='info'){
+    mounted=step
+    let live=true
+    const book=shelf.books.find(b=>b.key===step.key)!
+    const dispose=mountCatalog(body[0] as HTMLElement,book,memory?.key===book.key?memory.file:undefined,()=>{
+      // Geç biten kayıt başka bir adımı kapatmaz.
+      if(!live||steps.at(-1)!==step)return
+      shelfBack()
+      status('Bilgiler kaydedildi.')
+    })
+    unmount=()=>{live=false;dispose()}
+  }
+  if(step?.kind==='stats'){
+    mounted=step
+    unmount=mountStats(body[0] as HTMLElement,shelf)
+  }
+  if(step?.kind==='words'){
+    mounted=step
+    // Kaynağa gitmek not merkeziyle aynı yoldan: konum ve müzik yerinde kalan bir göz atma.
+    unmount=mountWords(body[0] as HTMLElement,shelf,(target,label)=>void resume(target.key,{target,label}))
   }
   if(step?.kind==='folder'){
     mounted=step
@@ -432,6 +485,7 @@ async function remove(key:string){
   try{await files('readwrite',s=>s.delete(key))}
   catch{if(offline){status('Çevrimdışı kopya silinemedi; belge rafta bırakıldı.');return}}
   if(!change(shelf=>removeBook(shelf,key)))return
+  prune()
   if(memory?.key===key)memory=undefined
   steps=steps.filter(s=>!('key' in s)||s.key!==key)
   draw()
@@ -443,6 +497,7 @@ async function clear(lists:boolean){
   try{await files('readwrite',s=>s.clear())}
   catch{if(load().books.some(b=>b.offline)){status('Çevrimdışı kopyalar silinemedi; geçmiş temizlenmedi.');return}}
   if(!change(shelf=>clearShelf(shelf,lists)))return
+  prune()
   memory=undefined;steps=[]
   draw()
   status('Geçmiş temizlendi. Konumlar, notlar ve alıntılar duruyor.')
@@ -469,6 +524,7 @@ async function reconcile(){
         else delete book.offline
       }
     })
+    if(changed||stale)prune()
     // Değişiklik yoksa yeniden çizilmez; yazılan liste adı ve odak bozulmaz.
     if((changed||stale)&&dialog?.open)draw()
   }catch{/* IndexedDB yoksa raf yine çalışır; saklama istendiğinde hata gösterilir. */}

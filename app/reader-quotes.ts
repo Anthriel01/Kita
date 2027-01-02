@@ -1,6 +1,7 @@
 // Metin görünümünde vurgu ve alıntı. Kullanıcı metni yalnızca textContent/value ile yazılır.
 // Konum, sayfadaki metin düğümlerinin birleşimine göredir; metin tutmuyorsa hiçbir yer boyanmaz.
 import {readQuotes,writeQuotes,type Quote} from './quote-store.ts'
+import {LIMITS as WORD_LIMITS,addWord,cleanTerm} from './words-store.ts'
 import {icon,drawIcons} from './reader-icons.ts'
 
 type Api={
@@ -167,7 +168,21 @@ export function createQuotes(api:Api):{render:()=>void,reset:()=>void,dismiss:()
   function head(d:Draft){
     const close=button('quoteClose','',()=>finish(),'x','Alıntı araçlarını kapat')
     const words=d.text.replace(/\s+/g,' ')
-    return node('div',{className:'quote-head'},node('p',{id:'quotePreview',textContent:words}),close)
+    const result=node('div',{className:'quote-head'},node('p',{id:'quotePreview',textContent:words}),close)
+    if(cleanTerm(d.text))close.before(button('quoteWord','Deftere ekle',()=>keepWord(d),'book-plus','Deftere ekle: kelime defteri'))
+    return result
+  }
+  /** Yalnızca seçilen sözcük ve kaynak sayfası saklanır; çevresindeki metin alınmaz. */
+  function keepWord(d:Draft){
+    const added=addWord({word:d.text,source:{key:d.key,page:d.page}})
+    if(added.status==='saved'||added.status==='duplicate'){
+      const message=added.status==='saved'?'Kelime deftere eklendi.':'Bu kelime zaten defterde.'
+      // Yazılan alıntı notu kapanmasın diye düzenleyicide panel açık kalır.
+      if(draft?.mode==='edit')status(message)
+      else{finish();say(message)}
+    }else status(added.status==='full'?'Kelime defteri dolu ('+WORD_LIMITS.words+' kayıt). Yer açmak için birini sil.':
+      added.status==='unreadable'?'Kelime defteri okunamıyor. Kayda dokunulmadı.':
+      'Kaydedilemedi. Cihazdaki depolama dolu veya kapalı olabilir; önceki kayıtlar duruyor.')
   }
   function draw(){
     const d=draft

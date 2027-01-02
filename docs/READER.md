@@ -82,6 +82,38 @@ Ana ekranda **Kitaplık**. Rafta yalnızca Kıta’da başarıyla açılan belge
 - Son açılan dosya uygulama açık kaldığı sürece bellekten açılır. Diğerleri için dosyayı yeniden seçersin veya belge seçeneklerinden **Bu cihazda çevrimdışı sakla** ile bir kopya tutarsın. Kopya yalnızca sen isteyince saklanır ve silinebilir.
 - Kaldığın yer, notlar ve alıntılar dosyanın içeriğinden tanınır; aynı dosyayı yeniden seçmek yeterlidir.
 - **Raftan kaldır**, **Geçmişi temizle** ve çevrimdışı kopyayı silmek okuma konumlarını, ayraçları, notları ve alıntıları silmez. Onlar belge menüsündeki **Kayıtlı konumu unut** ile silinir.
+- **Raftan kaldır** ve **Geçmişi temizle** elle girdiğin yazar ve seri bilgisini ve kapağı **siler**; onay ekranı bunu söyler. Kelime defteri ve okuma süresi durur.
+
+### Arama, görünüm ve kapak
+
+**Son okunanlar**, **Favoriler** ve liste içinde:
+
+- Arama kutusu dosya adında, elle girdiğin yazarda ve seri adında Türkçe harf kurallarıyla arar. Belge içeriğinde aramaz ve arama sözcüğü saklanmaz.
+- **Seri** düğmesi serileri ada, ciltleri sıra numarasına göre dizer; serisiz belgeler sona gelir. Yandaki düğme liste ve ızgara arasında geçer. İki seçim de hatırlanır.
+- Belge seçenekleri → **Bilgi ve kapak**: yazar, seri ve serideki sıra (0–9999, ondalık olabilir). Bilgi dosyanın içinden veya internetten okunmaz; sen yazarsın. Yalnızca **Kaydet** yazar.
+- Kapak, seçtiğin JPEG, PNG veya WebP görselden (15 MB ve 40 megapiksel sınırı) ya da **İlk sayfayı kapak yap** ile üretilir. İlk sayfa seçeneği PDF, EPUB, CBZ ve görsellerde, belge bu oturumda açıldıysa çıkar. İlk sayfada görsel yoksa (örneğin yalnızca metin olan EPUB) bunu söyler.
+- En çok 360×540 pikselik bir JPEG kopyası cihazda ayrı bir depoda tutulur. Tarayıcı depolama daraldığında silebilir.
+
+## Okuma süresi
+
+**Kitaplık → ••• → Okuma süresi**. Varsayılan **kapalıdır**; açmadan hiçbir süre yazılmaz. Kapatmak yeni kaydı durdurur, geçmişi silmez; **İstatistikleri sil** ikinci bir onayla siler.
+
+- Yalnızca görünür okuma sayılır. Yükleme, göz atma (sonuç, ayraç, alıntı, İçindekiler, sözcük kaynağı), açık panel ve alıntı araçları, kitaplık ekranı ve arka plandaki pencere sayılmaz. Odaklı okuma sayılır.
+- 3 dakika kaydırma, dokunma veya tuş olmazsa sayım durur. Uzun süre dokunmadan okursan eksik sayılır; ekrana bakıp bakmadığın bilinemez. Rakamlar tahmindir.
+- Bugün, son 7 gün, okunan gün sayısı ve belge başına toplam gösterilir. Son 90 gün saklanır; bir günde en çok 30 belge ayrı tutulur, kalanı **Diğer belgeler**dir.
+- Kayıtta yalnızca gün, dosya içeriğinden türetilen anahtar ve süre vardır; belge adı, sayfa ve saat dökümü yoktur. Adlar yalnızca rafta duran belgeler için gösterilir.
+- Süre dakikada bir ve sayfa gizlenince yazılır. Uygulama zorla kapatılırsa yaklaşık son bir dakika kaybolabilir.
+
+## Kelime defteri
+
+Metni seçince alıntı araçlarında **Deftere ekle** çıkar (en çok 80 karakterlik seçimlerde). Aynı defter **Kitaplık → ••• → Sözcükler** altında açılır; oradan elle de ekleyebilirsin.
+
+- PDF’de seçim **Metin görünümünde** yapılır. Taranmış PDF, CBZ ve görsellerde seçim yoktur; elle ekleyebilirsin.
+- Anlamı sen yazarsın (en çok 500 karakter). Sözlük, çeviri veya internet araması yoktur.
+- Saklanan: sözcük, anlamın, “öğrendim” işaretin ve varsa kaynak belgenin anahtarıyla sayfa numarası. Çevresindeki cümle ve belge adı saklanmaz. En çok 1.000 kayıt; Türkçe büyük/küçük harf farkıyla aynı sözcük ikinci kez eklenmez.
+- **Tümü**, **Tekrar** ve **Öğrendim** süzgeçleri ve arama vardır. Aralıklı tekrar zamanlaması veya hatırlatma yoktur. Silmek ikinci bir onay ister.
+- Kaynağa dokunmak o sayfaya **göz atar**: konum, arama sınırı ve müzik değişmez. Dosya hazır değilse yeniden seçmen istenir. Liste yalnızca senin eklediğin sözcükleri gösterir; belgeden başka metin getirmez.
+- Belgeyi raftan kaldırmak veya **Kayıtlı konumu unut** kelimeleri silmez; defterden tek tek silersin.
 
 ## Klasörden aç
 
@@ -126,6 +158,7 @@ Metni seçince alttaki araçlar açılır: dört renkten biriyle vurgula, **Alı
 
 - **Yedek şifresiz bir JSON dosyasıdır.** İçindekiler açık metin okunur: okuma konumları, ayraçlar, notlar (ekli parça ve sahne bilgisiyle), alıntı ve vurgular.
 - Belge adları yalnızca **Kitaplık’taki belge adlarını da ekle** işaretlenirse yazılır. Belgelerin kendisi, çevrimdışı kopyalar, favoriler, listeler, görünüm ve müzik ayarları yedeğe girmez.
+- **Yazar ve seri bilgisi, kapaklar, okuma süresi ve kelime defteri de yedeğe girmez.** Uygulama veya site verisi silinirse bunlar geri getirilemez.
 - İçe aktarmadan önce özet gösterilir; onaylamadan hiçbir şey yazılmaz. Yalnızca eksikler eklenir. **Çakışmada bu cihazdaki konum, not ve alıntı korunur**; silme veya üzerine yazma yoktur.
 - Dosya sınırı 20 MB. Bozuk veya beklenmeyen içerik taşıyan dosyanın tamamı reddedilir.
 
@@ -161,4 +194,6 @@ Belge menüsündeki **Kayıtlı konumu unut** açık dosyanın konumunu ve PDF s
 
 **Klasörden aç** seçtiğin klasördeki adları yalnızca ekranda listelemek için bellekte tutar; kaydetmez ve göndermez.
 
-Dosya içeriği, dosya adı, arama sözcükleri, notlar, etiketler ve alıntılar sunucuya, sohbet bağlantısına veya müzik uygulamalarına iletilmez. Belge araması cihazda çalışır ve bağlantı açmaz. PDF eşlemesini açarsan seçili kitabın numarası ve eşleşen sayfa, müziği yönetmek için PC’de Kıta’nın yerel sunucusuna, Android’de uygulamanın yerel oynatıcısına aktarılır.
+Yazar ve seri bilgisi, kapak küçük resimleri, kelime defteri ve (açtıysan) okuma süresi de yalnızca bu tarayıcıda veya cihazda, ayrıca şifrelenmeden tutulur.
+
+Dosya içeriği, dosya adı, arama sözcükleri, notlar, etiketler, alıntılar, katalog bilgisi, kapaklar, kelimeler ve okuma süresi sunucuya, sohbet bağlantısına veya müzik uygulamalarına iletilmez. Belge araması cihazda çalışır ve bağlantı açmaz. PDF eşlemesini açarsan seçili kitabın numarası ve eşleşen sayfa, müziği yönetmek için PC’de Kıta’nın yerel sunucusuna, Android’de uygulamanın yerel oynatıcısına aktarılır.
