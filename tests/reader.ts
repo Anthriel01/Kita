@@ -1102,7 +1102,9 @@ scenario('Belge menüsü dosya işlemlerini, Aa yalnız görünümü taşır',as
   await options(page)
   assert.deepEqual(await openPanels(page),['docOptions'])
   assert.deepEqual(await page.locator('#docOptions').evaluate(node=>[...node.querySelectorAll('button,input,select')].map(n=>n.id)),
-    ['docMinus','docReset','docPlus','docTone','docFont','docLeading','docWidth'])
+    ['docMinus','docReset','docPlus','docTone','docFont','docLeading','docWidth',
+      'typeFile','typeRemove','typeAlign','typeSpacing','typeIndent','typeHyphen','typeReset'])
+  assert.equal(await page.locator('#docTypography').isVisible(),false,'sayfa görüntüsünde yazı ayarı')
   await fileMenu(page)
   await page.check('#pdfText')
   await shows(page,'yaprak1')
@@ -2507,8 +2509,23 @@ scenario('Klasör yalnız doğrudan içindekileri listeler, Türkçe arar, süze
   assert.deepEqual((await shelved(page)).map(b=>b.name),[RIVER])
   const kept=await stored(page)
   for(const name of [LEAF,TABLE,'gizli','program-','alt-','dizin-','kok'])assert.equal(kept.includes(name),false,'saklandı: '+name)
-  // Klasör tutamacı veya listesi için ayrı depo açılmaz.
-  assert.deepEqual((await page.evaluate(()=>indexedDB.databases())).map(d=>d.name).filter(n=>n!=='kita-shelf'),[])
+  // Klasör tutamacı veya listesi için ayrı depo açılmaz. Okuyucunun yazı tipi deposu bulunabilir, boş kalır.
+  const databases=(await page.evaluate(()=>indexedDB.databases())).map(d=>d.name).filter(n=>n!=='kita-shelf')
+  assert.deepEqual(databases.filter(n=>n!=='kita-typography'),[])
+  if(databases.includes('kita-typography'))assert.deepEqual(await page.evaluate(async()=>{
+    const db=await new Promise<IDBDatabase>((ok,fail)=>{
+      const request=indexedDB.open('kita-typography')
+      request.onsuccess=()=>ok(request.result);request.onerror=()=>fail(request.error)
+    })
+    try{
+      const stores=[...db.objectStoreNames]
+      const count=await new Promise<number>((ok,fail)=>{
+        const request=db.transaction('font').objectStore('font').count()
+        request.onsuccess=()=>ok(request.result);request.onerror=()=>fail(request.error)
+      })
+      return {stores,count}
+    }finally{db.close()}
+  }),{stores:['font'],count:0})
   await close(page)
   await folderStep(page)
   assert.equal(await page.locator('#folderResults li').count(),0,'klasör listesi saklanmış')
@@ -3388,3 +3405,460 @@ scenario('Android Geri, odak panel dışındayken de yalnızca küçük resimler
   await page.waitForSelector('#docThumbs',{state:'hidden'})
   assert.equal(await isOpen(page),true)
 })
+
+// ---------------------------------------------------------------- Sesli okuma, dipnot, yazı ve paragraf
+
+const shot19=async(page:Page,name:string)=>{
+  if(process.env.KITA_SHOTS)await page.screenshot({path:'.private/ui-1.9/'+page.viewportSize()!.width+'-'+name+'.png'})
+}
+/** Cihaz sesi taklidi: bir ağ sesi, iki yerel ses. Parça `finishSpeech` çağrılana kadar sürer. */
+const fakeSpeech=async(page:Page)=>{
+  await page.addInitScript(()=>{
+    const log={spoken:[] as {text:string,voice:string}[],cancels:0,current:undefined as any}
+    const voice=(name:string,lang:string,localService:boolean)=>({voiceURI:name,name,lang,localService,default:false})
+    const voices=[voice('Bulut','tr-TR',false),voice('Yerel Türkçe','tr-TR',true),voice('Local English','en-US',true)]
+    Object.defineProperty(window,'SpeechSynthesisUtterance',{configurable:true,value:class{
+      constructor(text:string){Object.assign(this,{text})}
+    }})
+    Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{paused:false,getVoices:()=>voices,
+      speak(u:any){log.spoken.push({text:u.text,voice:u.voice.name});log.current=u},
+      cancel(){log.cancels++;log.current=undefined},resume(){},pause(){},addEventListener(){},removeEventListener(){}}})
+    Object.assign(window,{speech:log,finishSpeech(){const u=log.current;log.current=undefined;u?.onend?.()}})
+  })
+  await start(page)
+}
+type Speech={spoken:{text:string,voice:string}[],cancels:number,current?:unknown}
+const speech=(page:Page)=>page.evaluate(()=>{
+  const {spoken,cancels,current}=(window as unknown as {speech:Speech}).speech
+  return {spoken:spoken.map(s=>s.text).join(' '),voice:spoken.at(-1)?.voice,cancels,playing:!!current}
+})
+async function narration(page:Page){
+  await fileMenu(page)
+  await page.click('#docNarrate')
+  await page.waitForSelector('#docNarration:not([hidden])')
+}
+/** Başlatır ve parçaları sonuna kadar yürütür; cihaza verilen bütün metni döndürür. */
+async function heard(page:Page){
+  await page.evaluate(()=>{(window as unknown as {speech:Speech}).speech.spoken.length=0})
+  await page.click('#narrToggle')
+  await page.evaluate(async()=>{
+    const host=window as any
+    for(let i=0;i<500&&host.speech.current;i++){
+      host.finishSpeech()
+      await new Promise(resolve=>setTimeout(resolve))
+    }
+  })
+  return (await speech(page)).spoken
+}
+/** Okuma alanında tamamı görünen numaralı satırların ilki ve sonu. */
+const screenful=(page:Page)=>page.locator('#docPage').evaluate(root=>{
+  const view=document.getElementById('docScroll')!.getBoundingClientRect(),node=(root.querySelector('code')??root.querySelector('pre'))!.firstChild!
+  const text=node.textContent!,range=document.createRange(),seen:number[]=[]
+  for(const match of text.matchAll(/satır (\d+)\./g)){
+    const end=text.indexOf('\n',match.index)
+    range.setStart(node,match.index);range.setEnd(node,end<0?text.length:end)
+    const rects=Array.from(range.getClientRects())
+    if(rects.length&&rects.every(r=>r.top>=view.top&&r.bottom<=view.bottom))seen.push(Number(match[1]))
+  }
+  return {first:seen[0],last:seen.at(-1)!}
+})
+const numbers=(text:string)=>Array.from(text.matchAll(/satır (\d+)\./g),m=>Number(m[1]))
+const span_=(from:number,to:number)=>Array.from({length:to-from+1},(_,i)=>from+i)
+const disabled=(page:Page,id:string)=>page.locator('#'+id).isDisabled()
+
+for(const viewport of viewports)
+scenario(viewport.width+' pikselde sesli okuma yalnız ekranda tamamı görünen satırları yerel sese verir',async page=>{
+  await fakeSpeech(page)
+  await open(page,save('ses.txt',numbered(i=>i%4?'':SECRET)))
+  await shows(page,'satır 299.')
+  await scrollTo(page,1500)
+  const view=await screenful(page),before=await scrolled(page)
+  assert(view.first>10&&view.last>view.first+3,'ölçülemedi: '+JSON.stringify(view))
+  await narration(page)
+  const voices=await page.locator('#narrVoice option').allTextContents()
+  assert.equal(voices.length,2,'ağ sesi listelendi: '+voices)
+  assert.doesNotMatch(voices.join(),/Bulut/)
+  assert.equal((await speech(page)).spoken,'','kendiliğinden okumaya başladı')
+  const got=numbers(await heard(page))
+  assert.deepEqual(got,span_(view.first,view.last))
+  assert.equal((await speech(page)).voice,'Yerel Türkçe')
+  assert.equal(await scrolled(page),before,'sesli okuma metni kaydırdı')
+  for(const id of ['narrVoice','narrRate','narrToggle','narrStop','narrClose','docMark','docMusic'])
+    assert(await page.locator('#'+id).evaluate(n=>{
+      n.scrollIntoView({block:'nearest'})
+      const r=n.getBoundingClientRect()
+      return r.width>0&&r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1
+    }),id+' sığmadı')
+  await shot19(page,'sesli-okuma')
+},viewport)
+
+scenario('Sesli oku yalnız okunabilir metinde ve gerçek konumda sunulur',async page=>{
+  await fakeSpeech(page)
+  const hidden=async(label:string)=>{
+    await fileMenu(page)
+    assert.equal(await page.locator('#docNarrate').isVisible(),false,label)
+    await page.keyboard.press('Escape')
+  }
+  await open(page,save('resim.png',PIXEL))
+  await page.waitForFunction(()=>document.querySelector<HTMLImageElement>('#docPage img')?.naturalWidth===1)
+  await hidden('görselde')
+  await open(page,save('iki.pdf',pdf(2)))
+  await drawn(page)
+  await hidden('PDF sayfa görünümünde')
+  await fileMenu(page)
+  await page.check('#pdfText')
+  await shows(page,'yaprak1')
+  await narration(page)
+  const text=await heard(page)
+  assert.match(text,/yaprak1/)
+  assert.doesNotMatch(text,/yaprak2/)
+  // Metinsiz PDF sayfasındaki uyarı belge metni değildir.
+  await open(page,save('bos.pdf',pdf(1,()=>'')))
+  await drawn(page)
+  await fileMenu(page)
+  await page.check('#pdfText')
+  await shows(page,'seçilebilir metin yok')
+  await fileMenu(page)
+  assert(await disabled(page,'docNarrate'),'uyarı metni okunabilir sayıldı')
+  // Gösterilemeyen görselin yerine konan not okunmaz.
+  const parts=epubParts([xhtml('<p>İlk paragraf.</p><p><img src="bozuk.png" alt="uzak"/></p><p>Son paragraf.</p>'),...chapters('Orman')])
+  await open(page,save('ses.epub',pack({...parts,'OPS/bozuk.png':'görsel değil'})))
+  await shows(page,'Görsel gösterilemedi')
+  await narration(page)
+  const story=await heard(page)
+  assert.match(story,/İlk paragraf\..*Son paragraf\./)
+  assert.doesNotMatch(story,/Görsel/)
+  // Göz atarken ileri sayfa seslendirilmez.
+  await page.keyboard.press('Escape')
+  await search(page,'Orman','all')
+  await result(page,2);await at(page,2)
+  await fileMenu(page)
+  assert(await disabled(page,'docNarrate'),'önizlemede sesli okuma açık')
+  await page.click('#docHome');await at(page,1)
+  await fileMenu(page)
+  assert.equal(await disabled(page,'docNarrate'),false)
+})
+
+scenario('Sesli okuma dipnot işaretini ve açıklamasını söylemez, komşu sözcükleri birleştirmez',async page=>{
+  await fakeSpeech(page)
+  const spoken=async(name:string,data:string|Uint8Array,ready:string,expected:string)=>{
+    await open(page,save(name,data))
+    await shows(page,ready)
+    await narration(page)
+    assert.equal((await heard(page)).replace(/\s+/g,' '),expected,name)
+    await page.keyboard.press('Escape')
+  }
+  await spoken('isaret.fb2',`<?xml version="1.0" encoding="utf-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink"><description/><body>
+    <section><p>Kaynak sözü<a l:href="#n1" type="note">[1]</a>burada.</p></section></body>
+    <body name="notes"><section id="n1"><p>Gizli açıklama.</p></section></body></FictionBook>`,'burada','Kaynak sözü burada.')
+  const chapter=xhtml('<p>Irmak<a xmlns:epub="http://www.idpf.org/2007/ops" epub:type="noteref" href="#n">7</a>kıyısı.</p>'+
+    '<aside xmlns:epub="http://www.idpf.org/2007/ops" epub:type="footnote" id="n"><p>Gizli açıklama.</p></aside><p>Son.</p>')
+  // EPUB açıklaması sayfada görünür; yalnız seslendirilmez.
+  await spoken('isaret.epub',pack(epubParts([chapter])),'Gizli açıklama','Irmak kıyısı. Son.')
+  await spoken('isaret.odt',pack({
+    mimetype:'application/vnd.oasis.opendocument.text',
+    'content.xml':'<o:document-content xmlns:o="urn:o" xmlns:t="urn:t"><o:body><o:text><t:p>Dağ<t:note><t:note-citation>1</t:note-citation><t:note-body><t:p>Gizli açıklama.</t:p></t:note-body></t:note>yolu.</t:p></o:text></o:body></o:document-content>'
+  }),'Gizli açıklama','Dağ yolu.')
+  const run=(text:string)=>`<w:r><w:t>${text}</w:t></w:r>`
+  await spoken('isaret.docx',pack({
+    'word/document.xml':`<w:document ${W}><w:body><w:p>${run('önce')}<w:r><w:footnoteReference w:id="5"/></w:r>${run('sonra.')}</w:p></w:body></w:document>`,
+    'word/footnotes.xml':`<w:footnotes ${W}><w:footnote w:id="5"><w:p>${run('Gizli açıklama.')}</w:p></w:footnote></w:footnotes>`
+  }),'sonra','önce sonra.')
+})
+
+scenario('Uyarı cümlesi belgenin kendi metniyse okunur; boş arşiv sayfasının uyarısı okunmaz',async page=>{
+  await fakeSpeech(page)
+  const sentence='Bu sayfada gösterilebilir içerik yok.'
+  await open(page,save('cumle.txt',sentence))
+  await shows(page,sentence)
+  await narration(page)
+  assert.equal(await heard(page),sentence)
+  await page.keyboard.press('Escape')
+  await open(page,save('bos.epub',pack(epubParts([xhtml('')]))))
+  await shows(page,sentence)
+  await fileMenu(page)
+  assert(await disabled(page,'docNarrate'),'boş sayfa uyarısı okunabilir sayıldı')
+})
+
+scenario('Klavyeyle açılan sesli okumada odak Başlat düğmesine gider',async page=>{
+  await fakeSpeech(page)
+  await open(page,save('klavye.txt','klavyeyle okunacak metin'))
+  await shows(page,'klavyeyle')
+  await page.focus('#docMenuButton')
+  await page.keyboard.press('Enter')
+  for(let i=0;i<10&&await focused(page)!=='docNarrate';i++)await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(()=>document.activeElement?.id==='narrToggle')
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(()=>!!(window as any).speech.current)
+  assert.equal((await speech(page)).spoken,'klavyeyle okunacak metin')
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('#docNarration',{state:'hidden'})
+  assert.equal(await focused(page),'docMenuButton')
+})
+
+scenario('Uzun metnin sonunda sesli okuma ekranı üstteki sözcükleri tek tek ölçmeden alır',async page=>{
+  await fakeSpeech(page)
+  await open(page,save('son.txt',numbered(()=>'',5000)))
+  await shows(page,'satır 4999.')
+  await scrollTo(page,1e7)
+  const view=await screenful(page)
+  assert(view.first>4900&&view.last===4999,JSON.stringify(view))
+  await page.evaluate(()=>{
+    const host=window as any
+    host.measured=0
+    for(const name of ['getClientRects','getBoundingClientRect'] as const){
+      const native=Range.prototype[name] as (this:Range)=>any
+      ;(Range.prototype as any)[name]=function(this:Range){host.measured++;return native.call(this)}
+    }
+  })
+  await fileMenu(page)
+  const measured=await page.evaluate(()=>(window as any).measured as number)
+  assert(measured<500,'menü açılışında '+measured+' ölçüm')
+  await page.click('#docNarrate')
+  const text=await heard(page)
+  assert.deepEqual(numbers(text),span_(view.first,view.last))
+  // Ekranın ilk sözcüğü bütündür.
+  assert.match(text,new RegExp('^satır '+view.first+'\\.'))
+})
+
+scenario('Arama kaydırması sesli okunmaz; kalınan yere dönülür',async page=>{
+  await fakeSpeech(page)
+  await open(page,save('arama.txt',marked({2:'erkenkelime'})))
+  await shows(page,'satır 299.')
+  await scrollTo(page,2400)
+  const view=await screenful(page),before=await scrolled(page)
+  await page.click('#docFind')
+  await page.fill('#docQuery','erkenkelime')
+  assert(await scrolled(page)<before-500,'arama eşleşmeye kaydırmadı')
+  await narration(page)
+  assert.equal(await scrolled(page),before)
+  const got=numbers(await heard(page))
+  assert(got.length&&got[0]===view.first&&got.at(-1)!<=view.last,JSON.stringify([view,got]))
+})
+
+scenario('Arama ileri kaydırdıysa sesli okuma kalınan ekranın tamamını verir',async page=>{
+  await fakeSpeech(page)
+  // İçindekiler düğmesiyle belge menüsü arama panelinden uzundur.
+  await open(page,save('ileri.md','# Başlık\n\n```\n'+marked({60:'ilerikelime'})+'\n```\n'))
+  await shows(page,'satır 299.')
+  await scrollTo(page,2400)
+  await page.click('#docFind')
+  await scrollTo(page,0)
+  const view=await screenful(page)
+  await page.fill('#docQuery','ilerikelime')
+  assert(await scrolled(page)>500,'arama eşleşmeye kaydırmadı')
+  await narration(page)
+  assert.equal(await scrolled(page),0)
+  assert.deepEqual(numbers(await heard(page)),span_(view.first,view.last))
+})
+
+scenario('Geniş tabloda ekran dışındaki sütunlar sesli okunmaz',async page=>{
+  await fakeSpeech(page)
+  const row=(name:string)=>Array.from({length:12},(_,i)=>name+i+' uzunca hücre metni').join(',')
+  await open(page,save('genis.csv',row('sutun')+'\n'+row('deger')+'\n'))
+  await shows(page,'sutun11')
+  await narration(page)
+  const text=await heard(page)
+  assert.match(text,/sutun0/)
+  assert.doesNotMatch(text,/sutun11|deger11/)
+},{width:320,height:640})
+
+scenario('Sesli okuma durdurulunca, panel, sayfa veya belge değişince susar',async page=>{
+  await fakeSpeech(page)
+  const file=save('dur.epub',pack(epubParts([long('Bir'),long('İki')])))
+  await open(page,file)
+  await shows(page,'Bir satırı')
+  const playing=async()=>{
+    await narration(page)
+    await page.click('#narrToggle')
+    await page.waitForFunction(()=>!!(window as any).speech.current)
+  }
+  const silent=async(label:string,hiddenPanel=true)=>{
+    await page.waitForFunction(()=>!(window as any).speech.current)
+    if(hiddenPanel)assert.equal(await page.locator('#docNarration').isVisible(),false,label)
+  }
+  await playing()
+  await page.click('#narrStop')
+  await silent('Durdur',false)
+  await page.click('#narrClose')
+  await silent('Kapat')
+  await playing()
+  await page.focus('#narrToggle')
+  await page.keyboard.press('Escape')
+  await silent('Escape')
+  assert.equal(await focused(page),'docMenuButton')
+  assert.equal(await isOpen(page),true)
+  await playing()
+  assert.equal(await page.locator('#docNext').isVisible(),true,'alt gezinme kayboldu')
+  await page.click('#docNext');await at(page,2)
+  await silent('sayfa değişimi')
+  await playing()
+  await page.click('#docPrefs')
+  await silent('başka panel')
+  await playing()
+  await open(page,save('baska.txt','başka belge'))
+  await shows(page,'başka belge')
+  await silent('belge değişimi')
+  await playing()
+  await close(page)
+  await silent('kapatma')
+})
+
+scenario('Android’de cihaz eklentisi konuşur; Geri önce paneli kapatıp susturur',async page=>{
+  await android(page,save('android-ses.txt','Telefonda okunacak '+SECRET+' cümlesi.'))
+  await page.addInitScript(()=>{
+    const log={spoken:[] as {text:string,voice:string,rate:number}[],stops:0}
+    Object.assign(window,{narrationLog:log})
+    ;(window as any).Capacitor.Plugins.Narration={
+      voices:async()=>({voices:[{id:'tr-yerel',name:'Telefon sesi',lang:'tr-TR'}]}),
+      speak:(options:{text:string,voice:string,rate:number})=>{log.spoken.push(options);return new Promise<void>(()=>{})},
+      stop:async()=>{log.stops++}}
+  })
+  await start(page)
+  await shell(page,s=>s.view())
+  await shows(page,'Telefonda okunacak')
+  await claimed(page,true)
+  await narration(page)
+  await page.click('#narrToggle')
+  await page.waitForFunction(()=>(window as any).narrationLog.spoken.length)
+  assert.deepEqual(await page.evaluate(()=>(window as any).narrationLog.spoken),
+    [{text:'Telefonda okunacak '+SECRET+' cümlesi.',voice:'tr-yerel',rate:1}])
+  await shell(page,s=>s.back())
+  await page.waitForSelector('#docNarration',{state:'hidden'})
+  await page.waitForFunction(()=>(window as any).narrationLog.stops)
+  assert.equal(await isOpen(page),true)
+},{width:320,height:700})
+
+const noteFb2=`<?xml version="1.0" encoding="utf-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink"><description/><body>
+<section><title><p>Dipnotlu</p></title><p>Kaynak sözü<a l:href="#n1" type="note">[1]</a> burada durur.</p>${filler('Kaynak')}</section>
+<section><title><p>İkinci</p></title><p>sonraki bölüm</p>${filler('Kıyı')}</section></body>
+<body name="notes"><section id="n1"><title><p>1</p></title><p>Dipnot açıklaması ${SECRET}.</p></section></body></FictionBook>`
+
+for(const viewport of viewports)
+scenario(viewport.width+' pikselde FB2 dipnotu dokunma ve klavyeyle açılıp kapanır; konum ve odak korunur',async page=>{
+  await open(page,save('dipnot.fb2',noteFb2))
+  await shows(page,'burada durur')
+  const mark=page.locator('#docPage [data-footnote]').first(),panel=page.locator('#docFootnote')
+  const before=await record(page)
+  assert.equal(await panel.isVisible(),false)
+  await mark.click()
+  await panel.filter({hasText:'Dipnot açıklaması'}).waitFor()
+  assert.equal(await focusState(page),false,'işaret odaklı okumayı açtı')
+  assert.equal(await page.locator('#docNext').isVisible(),true,'alt gezinme kayboldu')
+  assert(await page.locator('#docFootnote').evaluate(n=>n.scrollWidth<=n.clientWidth+1&&n.getBoundingClientRect().right<=innerWidth+1),'yatay taşma')
+  await shot19(page,'dipnot')
+  await page.click('#footnoteClose')
+  await panel.waitFor({state:'hidden'})
+  assert.deepEqual(await record(page),before)
+  await mark.focus()
+  await page.keyboard.press('Enter')
+  await panel.waitFor()
+  await page.keyboard.press('Escape')
+  await panel.waitFor({state:'hidden'})
+  assert.equal(await isOpen(page),true)
+  assert(await mark.evaluate(n=>n===document.activeElement),'odak işarete dönmedi')
+  // Odaklı okumada da işaret dipnotu açar, odak sürer.
+  await tap(page)
+  assert.equal(await focusState(page),true)
+  await mark.click()
+  await panel.waitFor()
+  assert.equal(await focusState(page),true)
+  await page.keyboard.press('Escape')
+  await panel.waitFor({state:'hidden'})
+  assert.equal(await focusState(page),true)
+  await page.keyboard.press('Escape')
+  assert.equal(await focusState(page),false)
+  // Tek panel: başka panel ve sayfa değişimi dipnotu kapatır, içeriğini bırakmaz.
+  await mark.click();await panel.waitFor()
+  await page.click('#docPrefs')
+  assert.equal(await panel.isVisible(),false)
+  assert.doesNotMatch(await panel.textContent()??'',/Dipnot açıklaması/)
+  await mark.click();await panel.waitFor()
+  assert.equal(await page.locator('#docOptions').isVisible(),false)
+  await page.click('#docNext');await at(page,2)
+  assert.equal(await panel.isVisible(),false)
+  assert.doesNotMatch(await panel.textContent()??'',/Dipnot açıklaması/)
+},viewport)
+
+/** Okuma alanının en üstünde başlayan paragrafın numarası. */
+const topLine=(page:Page)=>page.evaluate(()=>{
+  const top=document.getElementById('docScroll')!.getBoundingClientRect().top
+  const line=[...document.querySelectorAll('#docPage p')].find(p=>p.getBoundingClientRect().top>=top)
+  return Number(/satırı (\d+)/.exec(line?.textContent??'')?.[1])
+})
+const margin=(page:Page)=>page.locator('#docPage p').nth(3).evaluate(p=>parseFloat(getComputedStyle(p).marginBottom))
+const family=(page:Page)=>page.locator('#docPage').evaluate(n=>getComputedStyle(n).fontFamily)
+async function typePanel(page:Page){
+  await options(page)
+  if(!await page.locator('#typeSpacing').isVisible())await page.click('#typeDetails summary')
+}
+const systemFont=join(process.env.WINDIR??'C:/Windows','Fonts','consola.ttf')
+
+for(const viewport of viewports)
+scenario(viewport.width+' pikselde paragraf ve kişisel yazı tipi ayarı konumu korur, yalnız düz yazıda görünür',async page=>{
+  const file=save('ayar.epub',pack(epubParts([long('Bir'),long('Iki')])))
+  await open(page,file)
+  await shows(page,'Bir satırı')
+  // Açılışın kendi kaydırması bitmeden kaydırılırsa geri alınır.
+  await record(page)
+  await page.locator('#docScroll').evaluate(node=>{node.scrollTop=node.scrollHeight/2})
+  // Kayıt gecikmeli yazılır; başlangıç konumu orta bölgede kaydedilene kadar beklenir.
+  await page.waitForFunction(()=>{
+    const key=Object.keys(localStorage).find(k=>k.startsWith('reader-v1-'))
+    const at=key?JSON.parse(localStorage.getItem(key)!).scroll:0
+    return at>.3&&at<.7
+  })
+  await typePanel(page)
+  const line=await topLine(page),saved=await record(page),normal=await margin(page)
+  const near=async(label:string)=>{
+    const now=await record(page)
+    assert.equal(now.index,saved.index,label)
+    assert(Math.abs(now.scroll-saved.scroll)<.03,label+': '+saved.scroll+' → '+now.scroll)
+    assert(Math.abs(await topLine(page)-line)<=3,label+': satır '+line+' → '+await topLine(page))
+  }
+  await page.selectOption('#typeSpacing','wide')
+  await shows(page,'Bir satırı')
+  await page.waitForFunction(old=>{const p=document.querySelectorAll('#docPage p')[3];return !!p&&parseFloat(getComputedStyle(p).marginBottom)>old},normal)
+  await near('ferah aralık')
+  assert.equal(await page.locator('#docOptions').isVisible(),true,'ayar sırasında panel kapandı')
+  for(const id of ['typeFile','typeAlign','typeSpacing','typeIndent','docNext','docMark'])
+    assert(await page.locator('#'+id).evaluate(n=>{
+      n.scrollIntoView({block:'nearest'})
+      const r=n.getBoundingClientRect()
+      return r.width>0&&r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1
+    }),id+' sığmadı')
+  await shot19(page,'paragraf')
+  await page.selectOption('#typeSpacing','default')
+  await page.waitForFunction(old=>{const p=document.querySelectorAll('#docPage p')[3];return !!p&&parseFloat(getComputedStyle(p).marginBottom)===old},normal)
+  await near('normal aralık')
+  const standard=await family(page)
+  await page.setInputFiles('#typeFile',systemFont)
+  await page.waitForFunction(()=>document.querySelector<HTMLSelectElement>('#docFont')!.value==='custom')
+  await page.waitForFunction(()=>getComputedStyle(document.getElementById('docPage')!).fontFamily.includes('kita-custom'))
+  await record(page)
+  await near('kişisel yazı')
+  await shot19(page,'kisisel-yazi')
+  // Yeniden açılışta cihazdaki yazı tipi geri gelir.
+  await start(page)
+  await open(page,file)
+  await shows(page,'Bir satırı')
+  await page.waitForFunction(()=>getComputedStyle(document.getElementById('docPage')!).fontFamily.includes('kita-custom'))
+  await near('yeniden açılış')
+  await typePanel(page)
+  await page.click('#typeRemove')
+  await page.waitForFunction(()=>document.querySelector<HTMLSelectElement>('#docFont')!.value==='serif')
+  assert.equal(await family(page),standard)
+  await record(page)
+  await near('yazı kaldırma')
+  for(const [name,data,ready] of [['kod.js','let a=1','let a=1'],['tablo.csv','a,b\n1,2','1']] as const){
+    await open(page,save(name,data))
+    await shows(page,ready)
+    await options(page)
+    assert.equal(await page.locator('#docTypography').isVisible(),false,name)
+  }
+  await open(page,save('duz.txt','düz yazı'))
+  await shows(page,'düz yazı')
+  await options(page)
+  assert.equal(await page.locator('#docTypography').isVisible(),true)
+},viewport)

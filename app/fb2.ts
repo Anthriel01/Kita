@@ -1,5 +1,6 @@
 // Düz .fb2 (FictionBook 2). Yalnızca metin: ayrıştırılan XML'den hiçbir öğe veya öznitelik aynen
-// kopyalanmaz; görsel, bağlantı ve dipnot gövdesi çıktıya girmez.
+// kopyalanmaz; görsel, bağlantı ve dipnot gövdesi çıktıya girmez. Dipnot yalnızca istenince düz metin okunur.
+import {markFootnote,noteText} from './footnote-data.ts'
 import type {DocumentSource,OutlineEntry} from './formats.ts'
 import {textUpTo} from './reader-boundary.ts'
 import {cleanTitle,lazyOutline,OUTLINE_LIMIT} from './reader-outline.ts'
@@ -80,8 +81,13 @@ function inline(source:Element,parent:Node){
     if(node.nodeType!==1)continue
     const el=node as Element,name=el.localName
     if(DROP.has(name))continue
-    const tag=name==='a'&&el.getAttribute('type')==='note'?'sup':Object.hasOwn(INLINE,name)?INLINE[name]:undefined
-    inline(el,tag?add(parent,tag):parent)
+    const note=name==='a'&&el.getAttribute('type')==='note'
+    const tag=note?'sup':Object.hasOwn(INLINE,name)?INLINE[name]:undefined
+    const out=tag?add(parent,tag):parent
+    // Yalnızca belge içi `#kimlik`; hedefi `draw` bağlar ve bu geçici özniteliği siler.
+    const href=note&&Array.from(el.attributes).find(a=>a.localName==='href')?.value
+    if(href&&href.startsWith('#'))(out as HTMLElement).dataset.fbNote=href.slice(1)
+    inline(el,out)
   }
 }
 /** Birden çok satır tek öğede `br` ile ayrılır: başlık paragrafları ve şiir dizeleri. */
@@ -127,6 +133,18 @@ function block(source:Element,parent:Node){
     inline(source,tag?add(out,tag):out)
   }
 }
+
+/** Dipnot hedefleri yalnızca adlı gövdelerdedir; ana metindeki okunmamış bölüm açılamaz. */
+function targets(bodies:Element[]){
+  const found=new Map<string,Element>()
+  for(const body of bodies)for(const el of body.getElementsByTagName('*')){
+    const id=el.getAttribute('id')
+    if(id&&!found.has(id))found.set(id,el)
+  }
+  return found
+}
+/** Yalnızca numara veya yıldızdan oluşan not başlığı panelde yinelenmez. */
+const numberTitle=(el:Element)=>el.localName==='title'&&/^[\s\d.*()\[\]{}†‡]*$/.test(el.textContent??'')
 
 // ---------------------------------------------------------------- Bölümler ve sayfalar
 
@@ -183,10 +201,11 @@ function parse(xml:string){
   const root=doc.documentElement
   if(root.localName!=='FictionBook')fail('Bu dosya bir FictionBook (FB2) belgesi değil.')
   // Adsız gövdeler ana metindir; `notes` ve `comments` gibi adlı gövdeler alınmaz.
-  const {blocks,headings}=collect(kids(root,'body').filter(body=>!body.getAttribute('name')))
+  const bodies=kids(root,'body')
+  const {blocks,headings}=collect(bodies.filter(body=>!body.getAttribute('name')))
   if(!blocks.some(item=>item.el.textContent!.trim()))
     fail('Bu FB2 dosyasında okunacak ana metin yok. Dipnot ve yorum gövdeleri tek başına açılmaz.')
-  return {pages:paginate(blocks),headings}
+  return {pages:paginate(blocks),headings,notes:targets(bodies.filter(body=>body.getAttribute('name')))}
 }
 
 export async function openFb2(file:File):Promise<DocumentSource>{
@@ -200,7 +219,7 @@ export async function openFb2(file:File):Promise<DocumentSource>{
   }catch(error){
     throw error instanceof Fb2Error?error:Error('FB2 dosyası açılamadı.',{cause:error})
   }
-  let pages=parsed.pages
+  let pages=parsed.pages,notes=parsed.notes
   const count=pages.length
   const index=new Map(pages.flatMap((page,i)=>page.map(item=>[item,i] as const)))
   const entries:OutlineEntry[]=parsed.headings.map(({block:item,title,level})=>
@@ -219,6 +238,14 @@ export async function openFb2(file:File):Promise<DocumentSource>{
       if(heading.anchor)out.dataset.kitaHeading=heading.anchor
       lines(kids(el,'p'),out)
     }
+    for(const ref of article.querySelectorAll<HTMLElement>('[data-fb-note]')){
+      const target=notes.get(ref.dataset.fbNote!),label=ref.textContent!.trim()
+      delete ref.dataset.fbNote
+      if(target&&label)markFootnote(ref,label,async()=>{
+        if(disposed)fail('Belge kapatıldı.')
+        return noteText(target,numberTitle)
+      })
+    }
     return article
   }
   return {
@@ -226,6 +253,6 @@ export async function openFb2(file:File):Promise<DocumentSource>{
     async render(i){return draw(i)},
     async text(i){return textUpTo(draw(i),Infinity)},
     outline:contents.read,
-    dispose(){disposed=true;pages=[];contents.dispose()}
+    dispose(){disposed=true;pages=[];notes=new Map();contents.dispose()}
   }
 }

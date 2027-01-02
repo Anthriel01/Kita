@@ -2,12 +2,15 @@ import {readDocument,extension,placeholders,type DocumentSource,type OutlineEntr
 import {fold,matcher} from './reader-text.ts'
 import {parseProgress,packProgress,type Note,type SceneContext} from './reader-store.ts'
 import {createSearch} from './reader-search.ts'
-import {visibleTextEnd,textUpTo} from './reader-boundary.ts'
+import {visibleTextEnd,visibleText,textUpTo} from './reader-boundary.ts'
 import {createPdfView} from './pdf-view.ts'
 import {createNotes} from './reader-notes.ts'
 import {icon,drawIcons,fileIcon} from './reader-icons.ts'
 import {createContents} from './reader-contents.ts'
 import {createThumbnails} from './reader-thumbnails.ts'
+import {createFootnotes} from './reader-footnotes.ts'
+import {createNarration} from './reader-narration.ts'
+import {createTypography} from './reader-typography.ts'
 import {rememberBook} from './reader-shelf.ts'
 import {initReadingStats,statsChanged} from './reader-stats.ts'
 import {createQuotes} from './reader-quotes.ts'
@@ -30,8 +33,9 @@ const dialog=el<HTMLDialogElement>('viewer'),area=el('docScroll'),page=el('docPa
 const flow=input('pdfText'),link=input('docLink'),query=input('docQuery'),tone=el<HTMLSelectElement>('docTone')
 const prefs=el('docOptions'),search=el('docFinder'),marks=el('docMarks'),editor=el('docEditor'),actions=el('docMenu'),headings=el('docContents')
 const quoting=el('docQuotes'),thumbs=el('docThumbs')
+const footnote=el('docFootnote'),aloud=el('docNarration'),narrate=btn('docNarrate'),typeRoot=el('docTypography')
 // Aynı anda tek panel açık kalır; her biri onu açan düğmeye bağlıdır. Alıntı paneli seçimle açılır.
-const panels:[HTMLElement,HTMLButtonElement?][]=[[actions,btn('docMenuButton')],[prefs,btn('docPrefs')],[search,btn('docFind')],[marks,btn('docMark')],[editor,btn('docMark')],[quoting],[headings,btn('docMenuButton')],[thumbs,btn('docMenuButton')]]
+const panels:[HTMLElement,HTMLButtonElement?][]=[[actions,btn('docMenuButton')],[prefs,btn('docPrefs')],[search,btn('docFind')],[marks,btn('docMark')],[editor,btn('docMark')],[quoting],[headings,btn('docMenuButton')],[thumbs,btn('docMenuButton')],[footnote],[aloud,btn('docMenuButton')]]
 const trailBar=el('docTrail'),forgetAsk=el('docForgetAsk')
 const topBar=dialog.querySelector<HTMLElement>('.folio-top')!,bottomBar=dialog.querySelector<HTMLElement>('.folio-bottom')!
 const looks=['font','leading','width'] as const
@@ -64,12 +68,14 @@ const graphic=()=>kind==='pdf'&&!flow.checked||image()
 const reflow=()=>!!kind&&!['pdf','csv','tsv','xlsx'].includes(kind)&&!image()
 /** Ekrandaki kaydırma aramanın kendi hareketi mi? Elle kaydırılınca yeni yer okunan yer olur. */
 const searchMoved=()=>!!lookout&&Math.abs(area.scrollTop-lookout.landed)<=2
+/** Paragraflı düz yazı: kod, tablo ve sayfa görüntüsü dışında. */
+const paragraphs=()=>['txt','md','markdown','html','htm','epub','docx','odt','rtf','fb2','pptx'].includes(kind)||kind==='pdf'&&flow.checked
 const covered=()=>panels.some(([panel])=>!panel.hidden)
 const reading=()=>anchor?.index??index
 // Kaydırma oranı geçici paneller kapalıymış gibi ölçülür; geçmiş çubuğu veya arama açıkken konum kaymaz.
-const span=()=>Math.max(1,[trailBar,actions,search,prefs,marks,editor,quoting,headings,thumbs,el('docNotice')]
+const span=()=>Math.max(1,[trailBar,actions,search,prefs,marks,editor,quoting,headings,thumbs,footnote,aloud,el('docNotice')]
   .reduce((height,panel)=>height-panel.offsetHeight,area.scrollHeight-area.clientHeight))
-const layout=()=>[zoom,area.clientWidth,flow.checked,pdfView.signature(),...looks.map(name=>look[name].value)].join()
+const layout=()=>[zoom,area.clientWidth,flow.checked,pdfView.signature(),typography.signature(),...looks.map(name=>look[name].value)].join()
 function remember(){
   if(!key)return
   try{
@@ -118,7 +124,9 @@ function dispose(){
   pins={marks:[],notes:{}}
   clearHits()
   quotes.dismiss();quotes.reset()
-  quoting.hidden=true
+  quoting.hidden=footnote.hidden=aloud.hidden=true
+  screen=unheard
+  footnotes.close();narration.close()
   finder.reset()
   notes.close()
   page.replaceChildren()
@@ -136,9 +144,13 @@ function music(){
 }
 /** `own`: alıntı modülü kendi panelini açıp kapatıyor. Taslağına ve odaklı okumaya dokunulmaz. */
 function menu(target?:HTMLElement,own=false){
+  // Sesli okunacak ekran, belge menüsü görünümü daraltmadan alınır.
+  if(target===actions&&actions.hidden)offer()
   // Panel açılmadan önceki görünüm okuma sınırıdır. Açık panel varken ölçüm gerekmez.
   if(!covered())sight()
-  if(target&&!own)focusMode(false)
+  // Dipnot işareti odaklı okumada da açılır; çubuklar geri gelmez.
+  if(target&&!own&&target!==footnote)focusMode(false)
+  const noting=!footnote.hidden,speaking=!aloud.hidden
   const leaving=!quoting.hidden&&target!==quoting&&!own
   const closingSearch=!search.hidden&&target!==search&&target!==quoting
   const galleryShown=!thumbs.hidden
@@ -146,6 +158,9 @@ function menu(target?:HTMLElement,own=false){
   for(const [,opener] of panels)
     opener?.setAttribute('aria-expanded',String(panels.some(([panel,other])=>other===opener&&panel===target)))
   forgetAsk.hidden=true
+  if(actions.hidden)screen=unheard
+  if(noting&&footnote.hidden)footnotes.close()
+  if(speaking&&aloud.hidden)narration.close()
   if(leaving)quotes.dismiss()
   // Seçim yapılırken arama vurgusu sökülmez; DOM değişirse seçim kaybolur.
   if(search.hidden&&target!==quoting&&hits.length){clearHits();quotes.render()}
@@ -168,6 +183,8 @@ function dismiss(){
   if(!open)return false
   if(open[0]===editor)notes.close()
   else menu()
+  // Dipnot kapanırken odak işaretine döner.
+  if(open[0]===footnote&&page.contains(document.activeElement))return true
   ;((!focused()&&open[1])||area).focus({preventScroll:true})
   return true
 }
@@ -180,6 +197,27 @@ function controls(doc?:DocumentSource){
   enable('docThumbsOpen',kind==='pdf'&&!!doc&&doc.count>1)
   el('docPager').hidden=!doc||doc.count<2
   el('pdfTextLabel').hidden=el('docLinkLabel').hidden=!doc||kind!=='pdf'
+  if(!doc)narrate.hidden=typeRoot.hidden=true
+}
+/** Menü açılırken ekranda tamamı görünen belge metni ve hangi ekrana ait olduğu. Menü kapanınca bırakılır. */
+const unheard={text:'',ticket:-1,top:0,real:0}
+let screen=unheard
+/** Uyarılar, dipnot işaretleri ve sayfada görünen dipnot açıklamaları seslendirilmez. */
+const UNSPOKEN='.archive-note,[data-footnote],[data-footnote-body]'
+/** Aramanın kaydırdığı görünüm değil, kalınan yer ölçülür. Yükleme, göz atma ve uyarılar okunmaz. */
+function glance(){
+  const top=area.scrollTop
+  if(searchMoved())area.scrollTop=lookout!.from.top
+  const real=area.scrollTop
+  const content=page.firstElementChild
+  const text=ready&&!anchor&&!graphic()&&content&&!placeholders.has(content)?visibleText(page,area.getBoundingClientRect(),UNSPOKEN):''
+  area.scrollTop=top
+  return {text,ticket:rendering,top,real}
+}
+function offer(){
+  screen=glance()
+  narrate.hidden=!source||graphic()
+  narrate.disabled=!screen.text
 }
 function applyLink(){
   if(!link.checked||kind!=='pdf'||!ready)return
@@ -231,7 +269,9 @@ async function show(n:number,at=0,exact?:Stop){
   // Yükleme süresi ve göz atma okuma sayılmaz.
   statsChanged()
   clearTimeout(scrollTimer)
-  if(!quoting.hidden)menu()
+  if(!quoting.hidden||!footnote.hidden||!aloud.hidden)menu()
+  // Yeni sayfa eskisinin yerini alınca odak boşa düşmesin.
+  if(page.contains(document.activeElement))area.focus({preventScroll:true})
   clearHits()
   quotes.reset()
   notice()
@@ -242,6 +282,7 @@ async function show(n:number,at=0,exact?:Stop){
   el('docCount').textContent='/ '+doc.count
   el('docReset').textContent=zoom+'%'
   el('docType').hidden=graphic()
+  typeRoot.hidden=!paragraphs()
   finder.bound();drawTrail();notes.draw()
   const width=Math.max(160,Math.min(area.clientWidth-24,1000)*zoom/100)
   page.classList.toggle('graphic',graphic())
@@ -538,6 +579,15 @@ const notes=createNotes({
   },
   save:remember,visit:n=>void visit(n),show:menu,extra:quoteRows
 })
+const footnotes=createFootnotes({page,panel:footnote,show:()=>menu(footnote),close:()=>{if(!footnote.hidden)menu()}})
+const narration=createNarration({panel:aloud,close:()=>{
+  if(aloud.hidden)return
+  menu()
+  btn('docMenuButton').focus({preventScroll:true})
+}})
+// Yazı ve paragraf ayarı metni yeniden akıtır; konum oranla korunur. Çizim sürerken yeni düzen zaten uygulanır.
+const typography=createTypography({root:typeRoot,dialog,font:look.font,before:()=>capture(),
+  after:()=>{if(ready&&dialog.open)void show(index,scroll)}})
 async function fingerprint(file:File){
   const sample=new Blob([String(file.size),file.slice(0,65536),file.slice(-65536)])
   const hash=await crypto.subtle.digest('SHA-256',await sample.arrayBuffer())
@@ -560,6 +610,7 @@ export async function openDocument(file:File,player:ReaderHost,target?:Target){
     look[name].value=Array.from(look[name].options).some(o=>o.value===saved)?saved!:look[name].dataset.default!
     dialog.dataset[name]=look[name].value
   }
+  typography.sync()
   const book=host.book()
   el('docLinkTitle').textContent=book.timed?'Eşleme için otomatik sayfayı kapat':book.title+' ile sayfayı eşle'
   link.hidden=link.disabled=book.timed
@@ -619,8 +670,9 @@ area.onpointercancel=()=>{press=undefined}
 area.onclick=e=>{
   const start=press
   press=undefined
-  // Metne dokunmak menüleri kapatır. Arama ve not taslağı açık kalır.
-  if(!actions.hidden||!prefs.hidden||!marks.hidden||!headings.hidden||!thumbs.hidden){menu();return}
+  // Metne dokunmak menüleri ve dipnotu kapatır. Arama, not taslağı ve sesli okuma açık kalır.
+  // Dipnot işaretine dokunuş buraya ulaşmaz.
+  if(!actions.hidden||!prefs.hidden||!marks.hidden||!headings.hidden||!thumbs.hidden||!footnote.hidden){menu();return}
   // Çift tıklayıp sözcük seçmek ilk tıklamanın geçişini geri alır.
   if(e.detail>1){
     if(tapped)focusMode(!focused())
@@ -644,6 +696,33 @@ btn('docContentsOpen').onclick=e=>{
 window.addEventListener('pagehide',()=>capture())
 btn('docClose').onclick=()=>{capture();dialog.close()}
 btn('docThumbsOpen').onclick=()=>menu(thumbs) // Odağı panel kendisi alır.
+narrate.onclick=e=>{
+  // Menü açıkken sayfa veya kaydırma değiştiyse eski ekran okunmaz.
+  // Aramayı kapatan menü kalınan yere kendisi dönmüş olabilir; o ekran zaten ölçüldü.
+  const view=screen.ticket===rendering&&[screen.top,screen.real].includes(area.scrollTop)?screen:glance()
+  if(!view.text)return
+  // Aramanın götürdüğü yerden dönülür; ekranda okunan metin durur.
+  rewind()
+  menu(aloud)
+  narration.open(view.text)
+  if(e.detail)btn('docMenuButton').focus({preventScroll:true})
+  else focusStart()
+}
+/** Sesler gelene kadar Başlat düğmesi kapalıdır; odak o sırada panelde bekler. */
+const startable=new MutationObserver(()=>{
+  const start=btn('narrToggle')
+  if(start.disabled)return
+  startable.disconnect()
+  // Okur bu arada başka denetime geçtiyse odak ondan alınmaz.
+  if(document.activeElement===aloud)start.focus({preventScroll:true})
+})
+function focusStart(){
+  const start=btn('narrToggle')
+  if(!start.disabled){start.focus({preventScroll:true});return}
+  aloud.tabIndex=-1
+  aloud.focus({preventScroll:true})
+  startable.observe(start,{attributeFilter:['disabled']})
+}
 btn('docNext').onclick=()=>turn(index+1)
 btn('docPrev').onclick=()=>turn(index-1)
 el('docJump').onsubmit=e=>{e.preventDefault();jumpTo(number.valueAsNumber-1);number.blur()}

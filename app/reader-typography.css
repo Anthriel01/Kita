@@ -1,0 +1,29 @@
+#docTypography{min-width:0}
+#docTypography[hidden]{display:none}
+#typeDetails{margin-top:6px;border-top:1px solid var(--line)}
+#typeDetails summary{padding:10px 0;min-height:44px;box-sizing:border-box;font-size:15px;line-height:24px;cursor:pointer}
+#typeDetails .type-body{display:flex;flex-direction:column;gap:10px;min-width:0;padding-bottom:4px;overflow-wrap:anywhere}
+#typeDetails .type-font{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px;min-width:0}
+#typeDetails .type-file{display:flex;flex:1 1 220px;flex-direction:column;gap:4px;min-width:0;font-size:14px}
+#viewer #typeFile{box-sizing:border-box;width:100%;min-width:0;min-height:44px;font-size:14px}
+#viewer #typeFile::file-selector-button{min-height:30px;margin-right:8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:inherit;cursor:pointer}
+#viewer :is(#typeRemove,#typeReset){min-height:44px;padding:0 12px;border:1px solid var(--line);background:var(--bg);font-size:14px}
+#typeReset{align-self:flex-start}
+#typeDetails .type-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+#typeDetails .type-grid label{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:13px;color:var(--muted)}
+#typeDetails .type-grid label[hidden]{display:none}
+#viewer .type-grid select{width:100%;min-width:0;min-height:44px}
+#typeDetails small{font-size:12px;color:var(--muted)}
+#typeStatus{margin:0;font-size:14px;color:var(--gold)}
+#typeStatus:empty{display:none}
+
+/* Yalnızca düz yazı: paragraflar ve düz metin. Kod, tablo ve sayfa görüntüsü dışarıda. */
+#viewer[data-font=custom] #docPage{font-family:var(--type-font),Georgia,"Times New Roman",serif}
+#viewer[data-type-align=left] #docPage:not(.graphic) :is(article p:not(:is(table,pre,code) *,.archive-note),pre.prose){text-align:start}
+#viewer[data-type-align=justify] #docPage:not(.graphic) :is(article p:not(:is(table,pre,code) *,.archive-note),pre.prose){text-align:justify}
+#viewer[data-type-spacing=tight] #docPage:not(.graphic) article p:not(:is(table,pre,code) *,.archive-note){margin-block:0 .2em}
+#viewer[data-type-spacing=wide] #docPage:not(.graphic) article p:not(:is(table,pre,code) *,.archive-note){margin-block:0 1.8em}
+#viewer[data-type-indent=small] #docPage:not(.graphic) article p:not(:is(table,pre,code,li) *,.archive-note){text-indent:1.5em}
+#viewer[data-type-indent=large] #docPage:not(.graphic) article p:not(:is(table,pre,code,li) *,.archive-note){text-indent:2.8em}
+#viewer[data-type-hyphen] #docPage:not(.graphic) :is(article p:not(:is(table,pre,code) *,.archive-note),pre.prose){-webkit-hyphens:auto;hyphens:auto}
+#viewer[data-type-hyphen] #docPage :is(code,table){-webkit-hyphens:manual;hyphens:manual}

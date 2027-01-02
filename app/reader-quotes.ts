@@ -22,7 +22,7 @@ const names:[Color,string,string][]=[
 ]
 const LIMIT=2000,COUNT=1000
 /** Açıkken metne dokunmak alıntı açmaz; dokunuş okuyucunun kendi işini yapar. */
-const others=['docMenu','docOptions','docMarks','docEditor','docFinder','docContents']
+const others=['docMenu','docOptions','docMarks','docEditor','docFinder','docContents','docFootnote','docNarration']
 
 /** Seçimin baş ve sonundaki boşluklar alıntıya girmez; simge çiftleri bölünmez. */
 export function trimSpan(text:string,start:number,end:number):Span{

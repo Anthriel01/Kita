@@ -107,7 +107,7 @@ test('real FB2 documents become safe semantic pages with headings and no network
     const {html,text,plain,format}=r.pages[0]
     assert.equal(format,'fb2')
     for(const part of ['<h1>Yazar<br>Kitap Adı</h1>','<blockquote><p>Özdeyiş</p><p><cite>Bilge</cite></p></blockquote>',
-      '<strong>kalın</strong> <em>eğik</em> <s>çizili</s> H<sub>2</sub>O x<sup>2</sup> <code>kod</code> biçem<sup>[1]</sup> bağ</p>',
+      '<strong>kalın</strong> <em>eğik</em> <s>çizili</s> H<sub>2</sub>O x<sup>2</sup> <code>kod</code> biçem<sup role="button" tabindex="0" data-footnote="" aria-expanded="false" aria-label="Dipnot [1]">[1]</sup> bağ</p>',
       '<p><strong>* * *</strong></p><br>','<p><strong>Şiir</strong></p>','<p>dize bir<br>dize iki</p>','<p><cite>Ozan</cite></p>',
       '<blockquote><p>alıntı</p></blockquote>','<th colspan="100">başlık</th>','<td>öteki</td>'])
       assert(html.includes(part),part+' yok: '+html)

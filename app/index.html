@@ -100,6 +100,7 @@
 <button id="docOpen"><i data-lucide="folder-open"></i>Başka dosya aç</button>
 <button id="docContentsOpen" aria-controls="docContents" hidden><i data-lucide="table-of-contents"></i>İçindekiler</button>
 <button id="docThumbsOpen" aria-controls="docThumbs" hidden><i data-lucide="layout-grid"></i>Sayfa küçük resimleri</button>
+<button id="docNarrate" aria-controls="docNarration" hidden><i data-lucide="audio-lines"></i>Sesli oku</button>
 <label id="pdfTextLabel"><i data-lucide="align-left"></i>Metin görünümü<input type="checkbox" id="pdfText"></label>
 <label id="docLinkLabel"><i data-lucide="link-2"></i><span id="docLinkTitle"></span><input type="checkbox" id="docLink"></label>
 <button id="docForget"><i data-lucide="rotate-ccw"></i>Kayıtlı konumu unut</button>
@@ -113,6 +114,7 @@
 <select id="docLeading" aria-label="Satır aralığı" data-default="normal"><option value="tight">Sık satır</option><option value="normal">Normal satır</option><option value="loose">Ferah satır</option></select>
 <select id="docWidth" aria-label="Metin genişliği" data-default="normal"><option value="narrow">Dar metin</option><option value="normal">Orta metin</option><option value="wide">Geniş metin</option></select>
 </div>
+<div id="docTypography" hidden></div>
 </div>
 <div id="docFinder" hidden>
 <form id="docSearch"><input type="search" id="docQuery" placeholder="Sayfada ara" maxlength="120" aria-label="Arama"><output id="docMatches"></output><button aria-label="Sonraki eşleşme"><i data-lucide="arrow-down"></i></button></form>
@@ -136,6 +138,8 @@
 <div id="docScroll" tabindex="0" aria-describedby="docFocusHint" aria-keyshortcuts="Enter"><div id="docPage"></div></div>
 <span id="docFocusHint" hidden>Denetimleri gizlemek veya göstermek için metne dokun ya da Enter tuşuna bas.</span>
 <p id="docFocusState" role="status"></p>
+<section id="docFootnote" aria-label="Dipnot" hidden></section>
+<section id="docNarration" hidden></section>
 <div id="docTrail" hidden>
 <button id="docBack"></button>
 <span id="docPreview" role="status"></span>

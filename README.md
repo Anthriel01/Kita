@@ -24,6 +24,9 @@ Kıta, Witcher kitaplarını okurken bulunduğun sahnenin atmosferine göre müz
 - **Kitaplık → ••• → Sözcükler** kelime defteridir. Okurken seçtiğin sözcüğü **Deftere ekle** ile veya buradan elle yazarsın; anlamı sen girersin. Kaynak sayfaya göz atmak konumunu ve müziği değiştirmez.
 - **Kitaplık → Klasörden aç** senin seçtiğin klasörün doğrudan içindeki desteklenen dosyaları listeler; adla arar, türe göre süzer. Yalnızca dokunduğun dosya okunur; klasör izni ve dosya listesi saklanmaz.
 - **Aa** yalnızca görünümü değiştirir: boyut ve zemin; metin belgelerinde yazı ailesi, satır aralığı ve metin genişliği.
+- **Dosya adı → Sesli oku** ile ekranda görünen metni cihazın yerel seslerinden biriyle dinle. PDF’de önce metin görünümüne geç. Sayfa kendiliğinden değişmez.
+- **Aa → Yazı ve paragraf** altında kendi yazı tipini yükleyebilir, hizalamayı, paragraf aralığını, girintiyi ve hecelemeyi ayarlayabilirsin.
+- EPUB, FB2 ve DOCX belgelerinde desteklenen dipnot işaretine dokun. Açıklama sayfadan ayrılmadan altta görünür.
 - Büyüteç açık sayfada veya **Belgede ara** ile kaldığın yere kadar Türkçe arar. EPUB, TXT, Markdown, DOCX gibi uzun metinlerde sınır ekranda gördüğün son satırdır; PDF’de kaldığın sayfadır. İlerisi, sen **Tüm belge**yi seçmedikçe taranmaz ve vurgulanmaz.
 - Bir haritayı ya da çizimi bulmak için PDF menüsünden **Sayfa küçük resimleri** seçeneğini aç. Kaldığın sayfadan sonrası gizlidir. Bir sayfaya göz atmak okuma konumunu veya müziği değiştirmez.
 - Taranmış PDF için belge menüsündeki **Sayfa düzeni** kenarları kırpar ve iki sayfalık yatay taramayı alt alta böler. Ayar belge başına hatırlanır.

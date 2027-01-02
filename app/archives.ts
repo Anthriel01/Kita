@@ -1,5 +1,6 @@
 // EPUB, DOCX, ODT, PPTX, XLSX ve CBZ okuyucu. DOM yalnızca createElement/createTextNode ile kurulur.
 import {Inflate} from 'fflate'
+import {markFootnote,noteText,cleanNote,NOTE_LIMIT} from './footnote-data.ts'
 import type {OutlineEntry} from './formats.ts'
 import {cleanTitle,lazyOutline,navOutline,ncxOutline,OUTLINE_LIMIT,type Link} from './reader-outline.ts'
 
@@ -169,7 +170,11 @@ async function relations(zip:Zip, part:string) {
 
 // ---------------------------------------------------------------- DOM
 
-type Page = {nodes:number, images:{img:HTMLImageElement, path:string}[], marks?:Map<string,string>}
+type Page = {nodes:number, images:{img:HTMLImageElement, path:string}[], marks?:Map<string,string>,
+  /** EPUB dipnot bağlantısını yükleyiciye çevirir; arşiv dışı veya geçersizse boş. */
+  noteref?(from:string, href:string|undefined):(() => Promise<string>)|undefined,
+  /** Belge kapatıldıysa fırlatır. */
+  alive?():void}
 type Source = {format:string, count:number, fill(index:number, page:Page, article:HTMLElement):Promise<void>|void,
   outline?():Promise<OutlineEntry[]>}
 
@@ -243,15 +248,67 @@ function xhtml(page:Page, node:Node, parent:Node, path:string, depth:number) {
   if (name === 'image') return picture(page, parent, resolve(path, attr(el, 'href')))
   if (depth > MAX_DEPTH) return write(parent, el.textContent ?? '')
   let target = parent
-  if (tag) {
+  // Bağlantı öğesi çıktıya girmez; dipnot işareti yalnızca metnini saran bir `span` olur.
+  const label = name === 'a' && isNoteref(el) ? el.textContent?.trim() : ''
+  const load = label ? page.noteref?.(path, attr(el, 'href')) : undefined
+  if (load) {
+    const out = make(page, 'span', parent)
+    markFootnote(out, label!, async () => { page.alive?.(); const text = await load(); page.alive?.(); return text })
+    target = out
+  } else if (tag) {
     const out = make(page, tag as keyof HTMLElementTagNameMap, parent)
     if (tag === 'td' || tag === 'th') span(out as HTMLTableCellElement, attr(el, 'colspan'), attr(el, 'rowspan'))
     const start = Number(attr(el, 'start'))
     if (tag === 'ol' && Number.isInteger(start) && start > 0) (out as HTMLOListElement).start = start
     if (anchor) out.dataset.kitaHeading = anchor
+    // Dipnot açıklaması sayfada görünür ama sesli okunmaz.
+    if (isNoteBody(el)) out.dataset.footnoteBody = ''
     target = out
   }
   for (const child of el.childNodes) xhtml(page, child, target, path, depth + 1)
+}
+
+const OPS = 'http://www.idpf.org/2007/ops'
+const token = (value:string|undefined, name:string) => !!value?.split(/\s+/).includes(name)
+const semantic = (el:Element, type:string, role:string) =>
+  Array.from(el.attributes).some(a => a.localName === 'type' && a.namespaceURI === OPS && token(a.value, type)
+    || a.localName === 'role' && token(a.value, role))
+const isNoteref = (el:Element) => semantic(el, 'noteref', 'doc-noteref')
+const isNoteBody = (el:Element) => ['footnote','footnotes','endnote','endnotes','rearnote','rearnotes']
+  .some(type => semantic(el, type, 'doc-' + type))
+
+const INLINE_ANCHOR = /^(a|span|sup|sub|em|strong|b|i|small)$/
+/** Paragraf gibi kullanılan, kendi içinde blok taşımayan kutu. Bölüm veya bütün gövde sayılmaz. */
+const leafDiv = (el:Element) => el.localName === 'div' &&
+  !Array.from(el.getElementsByTagName('*')).some(node => /^(address|article|aside|blockquote|br|div|dl|h[1-6]|ol|p|section|table|ul)$/.test(node.localName))
+/** Öğeden sonraki ilk öğeye kadar çıplak metin var mı? */
+function loose(el:Element) {
+  for (let node = el.nextSibling; node && node.nodeType !== 1; node = node.nextSibling)
+    if ((node.nodeType === 3 || node.nodeType === 4) && node.nodeValue?.trim()) return true
+  return false
+}
+/** Hedef kimliğin açıklama metni. Satır içi çapa ise çevreleyen paragraf veya sonraki öğe alınır. */
+function epubNote(root:Element, id:string) {
+  let el = Array.from(root.getElementsByTagName('*')).find(node => attr(node, 'id') === id)
+  if (!el) return ''
+  if (INLINE_ANCHOR.test(el.localName)) {
+    // Üst üste satır içi sarmalayıcılar geçilir; bilinmeyen üst kapsayıcı bütünüyle okunmaz.
+    while (el.parentElement && INLINE_ANCHOR.test(el.parentElement.localName)) el = el.parentElement
+    const parent:Element|null = el.parentElement
+    if (parent && /^(p|li|aside|dd|dt|td|h[3-6])$/.test(parent.localName)) el = parent
+    else if ((el.textContent?.trim().length ?? 0) <= 6) {
+      if (parent && leafDiv(parent)) el = parent
+      // Açıklama kapsayıcının çıplak metniyse nerede bittiği bilinmez; sonraki paragraf o açıklama değildir.
+      else if (loose(el)) return ''
+      else el = el.nextElementSibling ?? el
+    }
+  }
+  // Bütün gövde veya bölüm başlığı taşıyan bir öğe dipnot değildir; okunmamış metin gösterilmez.
+  if (/^(html|body|h1|h2)$/.test(el.localName) || all(el, 'h1').length || all(el, 'h2').length) return ''
+  const skip = (node:Element) => semantic(node, 'backlink', 'doc-backlink')
+  const text = noteText(el, skip)
+  const definition = el.localName === 'dt' && el.nextElementSibling?.localName === 'dd' ? el.nextElementSibling : undefined
+  return definition ? cleanNote(text + '\n' + noteText(definition, skip)) : text
 }
 
 /** Çıktıya alınmayan hedef öğe için boş işaret; tablo ve liste içinde kapsayıcı işaretlenir. */
@@ -268,9 +325,34 @@ async function epub(zip:Zip):Promise<Source> {
   const manifest = new Map(kids(kid(opf, 'manifest'), 'item').map(item => [attr(item, 'id'), resolve(opfPath, attr(item, 'href'))]))
   const spine = kids(kid(opf, 'spine'), 'itemref').map(ref => manifest.get(attr(ref, 'idref'))).filter((p):p is string => !!p && zip.has(p))
   if (!spine.length) fail('EPUB içinde okunacak bölüm yok.')
+  let locked = new Set<string|undefined>()
   if (zip.has('META-INF/encryption.xml')) {
-    const locked = new Set(all(await xml(zip, 'META-INF/encryption.xml'), 'CipherReference').map(r => resolve('', attr(r, 'URI'))))
+    locked = new Set(all(await xml(zip, 'META-INF/encryption.xml'), 'CipherReference').map(r => resolve('', attr(r, 'URI'))))
     if (spine.some(p => locked.has(p))) fail('Bu EPUB DRM korumalı; açılamıyor.')
+  }
+
+  // Dipnot hedefi yalnızca paketin kendi XHTML bölümlerinden biri olabilir; ilk dokunuşta okunur.
+  const documents = new Set(kids(kid(opf, 'manifest'), 'item')
+    .filter(item => /x?html/i.test(attr(item, 'media-type') ?? '')).map(item => resolve(opfPath, attr(item, 'href'))))
+  spine.forEach(path => documents.add(path))
+  const noteDocs = new Map<string,Promise<Element>>()
+  const noteDoc = (path:string) => {
+    let doc = noteDocs.get(path)
+    if (!doc) {
+      noteDocs.set(path, doc = xml(zip, path))
+      doc.catch(() => noteDocs.delete(path))
+      if (noteDocs.size > 3) noteDocs.delete(noteDocs.keys().next().value!)
+    }
+    return doc
+  }
+  const noteref = (from:string, href:string|undefined) => {
+    const cut = href?.indexOf('#') ?? -1
+    if (cut < 0) return
+    let id = href!.slice(cut + 1)
+    try { id = decodeURIComponent(id) } catch { /* ham kimliği kullan */ }
+    const path = cut === 0 ? from : resolve(from, href)
+    if (!id || path === undefined || !documents.has(path) || !zip.has(path) || locked.has(path)) return
+    return async () => epubNote(await noteDoc(path), id)
   }
 
   // İçindekiler yalnızca nav/NCX dosyasından okunur; bölümler bunun için taranmaz.
@@ -311,6 +393,7 @@ async function epub(zip:Zip):Promise<Source> {
 
   return {format:'epub', count:spine.length, outline, async fill(index, page, article) {
     await outline()
+    page.noteref = noteref
     const marks = wanted.get(index)
     if (marks) page.marks = new Map(marks)
     const doc = await xml(zip, spine[index])
@@ -368,6 +451,22 @@ function headingOutline<T>(pages:T[][], found:(item:T) => {el:Element, level:num
 
 // ---------------------------------------------------------------- DOCX
 
+/** Dipnot gövdesinin düz metni; silinmiş metin ve alan kodları girmez. */
+function wordText(note:Element) {
+  let out = ''
+  const walk = (el:Element, depth:number) => {
+    const name = el.localName
+    if (out.length > NOTE_LIMIT * 2 || depth > MAX_DEPTH || ['pPr','rPr','del','moveFrom','instrText','delText'].includes(name)) return
+    if (name === 't') { out += el.textContent ?? ''; return }
+    if (name === 'tab') { out += ' '; return }
+    if (name === 'br' || name === 'cr' || name === 'p') out += '\n'
+    if (name === 'AlternateContent') { for (const child of kids(kid(el, 'Choice') ?? kid(el, 'Fallback'))) walk(child, depth + 1); return }
+    for (const child of el.children) walk(child, depth + 1)
+  }
+  walk(note, 0)
+  return cleanNote(out)
+}
+
 async function docx(zip:Zip):Promise<Source> {
   const main = 'word/document.xml'
   const body = kid(await xml(zip, main), 'body') ?? fail(BROKEN)
@@ -388,6 +487,24 @@ async function docx(zip:Zip):Promise<Source> {
     for (const num of kids(numbering, 'num'))
       for (const level of kids(abstracts.get(val(num, 'abstractNumId')), 'lvl'))
         ordered.set(`${attr(num, 'numId')}:${attr(level, 'ilvl')}`, !['bullet','none'].includes(val(level, 'numFmt') ?? ''))
+  }
+
+  // Dipnot numaraları belge sırasıyla verilir; silinmiş başvurular sayılmaz.
+  const references = new Map<Element,string>()
+  if (zip.has('word/footnotes.xml')) {
+    let number = 0
+    for (const ref of all(body, 'footnoteReference')) {
+      let parent = ref.parentElement
+      while (parent && parent.localName !== 'del' && parent.localName !== 'moveFrom') parent = parent.parentElement
+      if (!parent) references.set(ref, ['1','true','on'].includes(attr(ref, 'customMarkFollows') ?? '') ? '†' : String(++number))
+    }
+  }
+  let footnotes:Promise<Map<string,Element>>|undefined
+  const footnote = async (id:string) => {
+    footnotes ??= xml(zip, 'word/footnotes.xml').then(root => new Map(kids(root, 'footnote')
+      .filter(note => (attr(note, 'type') ?? 'normal') === 'normal').map(note => [attr(note, 'id') ?? '', note])))
+    const note = (await footnotes).get(id)
+    return note ? wordText(note) : ''
   }
 
   const blocks:Block[] = []
@@ -425,6 +542,15 @@ async function docx(zip:Zip):Promise<Source> {
     if (['pPr','rPr','del','moveFrom','instrText','delText'].includes(name) || depth > MAX_DEPTH) return
     if (name === 't') return write(parent, el.textContent ?? '')
     if (name === 'tab') return write(parent, '\t')
+    if (name === 'footnoteReference') {
+      const label = references.get(el), id = attr(el, 'id')
+      if (label === undefined || id === undefined) return
+      // Öğe boştur: sayfa metni ve kayıtlı vurguların konumları değişmez.
+      const out = make(page, 'span', parent)
+      out.dataset.footnoteLabel = label
+      markFootnote(out, label, async () => { page.alive?.(); const text = await footnote(id); page.alive?.(); return text })
+      return
+    }
     if (name === 'br' || name === 'cr') { if (attr(el, 'type') !== 'page') make(page, 'br', parent); return }
     if (name === 'blip') return picture(page, parent, rels.get(relAttr(el, 'embed') ?? ''))
     if (name === 'imagedata') return picture(page, parent, rels.get(relAttr(el, 'id') ?? ''))
@@ -528,7 +654,11 @@ async function odt(zip:Zip):Promise<Source> {
       const style = styles.get(attr(el, 'style-name') ?? '')
       if (style?.bold) target = make(page, 'strong', target)
       if (style?.italic) target = make(page, 'em', target)
-    } else if (name === 'note') target = make(page, 'small', parent)
+    } else if (name === 'note') {
+      const note = make(page, 'small', parent)
+      note.dataset.footnoteBody = ''
+      target = note
+    }
     else if ((name === 'p' || name === 'h') && parent.hasChildNodes()) make(page, 'br', parent) // dipnot ve metin kutusu
     for (const child of el.childNodes) inline(page, child, target, depth + 1)
   }
@@ -801,7 +931,7 @@ export async function openArchive(file:File):Promise<{count:number,render(index:
         if (!Number.isInteger(index) || index < 0 || index >= source.count) fail('Geçersiz sayfa numarası.')
         const article = document.createElement('article')
         article.dataset.format = source.format
-        const page:Page = {nodes:0, images:[]}
+        const page:Page = {nodes:0, images:[], alive}
         await source.fill(index, page, article)
 
         const loaded = new Map<string,string>()
@@ -835,6 +965,7 @@ export async function openArchive(file:File):Promise<{count:number,render(index:
         if (!article.textContent?.trim() && !article.querySelector('img,table,hr')) {
           const empty = document.createElement('p')
           empty.textContent = 'Bu sayfada gösterilebilir içerik yok.'
+          empty.className = 'archive-note'
           article.appendChild(empty)
         }
         renders.push(urls)

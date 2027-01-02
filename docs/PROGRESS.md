@@ -1,5 +1,12 @@
 # Kıta ilerleme kaydı
 
+## 1.9.0 (versionCode 11)
+
+- Belge menüsünden yerel seslendirme, **Aa** altında kişisel yazı tipi ve paragraf ayarları, belge içindeki işaretten dipnot açma.
+- Seslendirme yalnızca ekranda görünen metni ve cihazın yerel olarak bildirdiği sesleri kullanır. Önizlemede ve arka planda kapalıdır. [Biçimler ve sınırlar](READER.md#sesli-okuma).
+- Tip kontrolü, 244 birim testi, 111 okuyucu testi, 8 arayüz senaryosu ve 22 Android birim testi geçti. Android 15 emülatöründe 1.8.0’dan yükseltme sonrası favori, çevrimdışı belge ve vurgu korundu. Yeni yazı tipi ve girinti yeniden başlatmada kaldı.
+- Edge’de yerel Türkçe sesin başlangıç ve bitiş olayları sessiz çalıştırmada doğrulandı. Emülatörde çevrimdışı ses yoktu ve okuma başlatılamadı. Fiziksel telefonda ses kalitesi değerlendirilmedi.
+
 ## 1.8.0 (versionCode 10)
 
 - FB2 ve RTF belgelerini Windows ve Android’de açma, klasörden seçme, arama ve metin seçimi.
@@ -56,16 +63,9 @@
 
 ## 1.2.1 (versionCode 4)
 
-Okuma ekranı sadeleştirildi; yeni özellik yok.
-
-- Dosya işlemleri dosya adındaki belge menüsünde: başka dosya aç, konumu unut; PDF’de metin görünümü ve sayfa eşleme.
-- **Aa** yalnızca görsel okuma ayarları.
-- İki ayraç simgesi tek düğme oldu: işaretleme, not ve liste aynı panelde. İşaretlemek artık iki dokunuş.
-- Kalıcı düğme sayısı çok sayfalı belgede 9’dan 8’e, tek sayfalıda 6’ya indi. Tek sayfada gezinme gizlenir.
-- Paneller tek tek açılır. Escape veya Android geri açık paneli, sonraki basış belgeyi kapatır. Metne dokunmak yalnızca belge menüsü, Aa ve ayraç listesini kapatır; arama ve not açık kalır.
-- Android geri düzeltmesi: ilk imzalı APK’da Android 15 emülatöründe geri, panel açıkken uygulamayı arka plana attı. Capacitor geri tuşunu web içeriğine iletmiyor. `DocumentsPlugin.kt` yalnız okuyucu açıkken `OnBackPressedCallback` ile devralıyor, `app/main.ts` bunu okuyucunun kapanışına bağlıyor.
-- Kod: `app/reader-icons.ts`, `app/reader.ts`, `app/reader-notes.ts`, `app/index.html`, `app/reader.css`.
-- 32 birim ve paket testi, 8 ana arayüz senaryosu, 39 okuyucu senaryosu (4’ü sadeleştirme, 1’i Android geri için yeni) ve mobil paketleme geçti. PDF ve tek sayfa Markdown 320 px ile masaüstünde gözle kontrol edildi. Android 15 emülatöründe imzalı APK ile dosya yöneticisinden açılan PDF’de ilk Geri menüyü, ikincisi belgeyi kapattı. Markdown notunda klavyeyi kapatınca metin korundu. 1.2.0’dan güncellemede PDF konumu ve ayraç korundu. Fiziksel cihazda denenmedi.
+- Dosya işlemleri belge menüsüne, yalnız görünüm ayarları **Aa** içine alındı. Tek ayraç simgesi işaretleme, not ve listeyi açar. Tek sayfada gezinme gizlenir.
+- Android Geri önce açık paneli kapatır. Capacitor geri tuşunu web içeriğine iletmediği için `DocumentsPlugin.kt` okuyucu açıkken `OnBackPressedCallback` ile devralır.
+- 32 birim ve paket testi, 8 arayüz ve 39 okuyucu senaryosu geçti. İmzalı APK ile Android 15 üzerinde yükseltme ve Geri denendi.
 
 ## 1.2.0 (versionCode 3)
 

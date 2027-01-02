@@ -1,0 +1,14 @@
+/* Dipnot işaretleri ve alt paneli. İşaret satır içinde kalır; dokunma alanı düzeni oynatmadan büyür. */
+#docPage [data-footnote]{position:relative;color:var(--gold);text-decoration:underline;text-underline-offset:2px;border-radius:3px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#docPage [data-footnote]::after{content:'';position:absolute;inset:-10px -6px}
+#docPage [data-footnote]:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+/* DOCX işaretinin belgede metni yoktur; numara yalnızca görünür, metin konumlarına girmez. */
+#docPage [data-footnote-label]::before{content:attr(data-footnote-label);font-size:.72em;line-height:0;vertical-align:super;padding-inline:1px}
+
+#docFootnote:not([hidden]){display:flex;flex-direction:column;flex:0 1 auto;min-height:0;max-height:45dvh;border-block:1px solid var(--line);background:var(--panel)}
+#docFootnote .footnote-box{display:flex;flex-direction:column;gap:4px;min-height:0;padding:6px max(12px,calc((100% - 1020px)/2)) 10px}
+#docFootnote .footnote-head{display:flex;flex:none;align-items:center;justify-content:space-between;gap:8px}
+#docFootnote #footnoteTitle{min-width:0;font-size:13px;font-weight:600;color:var(--muted);overflow-wrap:anywhere}
+#viewer #docFootnote #footnoteClose,#docFootnote #footnoteClose{display:inline-flex;flex:none;align-items:center;justify-content:center;min-width:44px;min-height:44px}
+#docFootnote #footnoteClose svg{width:18px;height:18px}
+#docFootnote #footnoteText{min-height:0;overflow:auto;overscroll-behavior:contain;margin:0;white-space:pre-line;overflow-wrap:anywhere;font:16px/1.6 Georgia,"Times New Roman",serif}

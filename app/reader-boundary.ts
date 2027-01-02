@@ -48,6 +48,74 @@ export function visibleTextEnd(page:HTMLElement,bottom:number):number{
   return safe
 }
 
+type Box={top:number,right:number,bottom:number,left:number}
+/** `view` içinde tamamı görünen sözcükler, ekran okuması için. Üstten veya alttan taşan satır,
+    yatay kayan bir kutunun dışında kalan hücre ve `skip` seçicisinin altındaki metin girmez.
+    Paragraflar boş satırla ayrılır. Sayfa yalnızca ölçülür; DOM değişmez. */
+export function visibleText(page:HTMLElement,view:Box,skip:string):string{
+  const doc=page.ownerDocument,walker=doc.createTreeWalker(page,SHOW_ELEMENT|SHOW_TEXT)
+  const range=doc.createRange(),clips=new Map<Element,Box>()
+  /** Öğenin içeriğinin görülebildiği alan: görünüm alanı ile kayan üst kutuların kesişimi. */
+  function clip(el:Element):Box{
+    if(el===page)return view
+    let box=clips.get(el)
+    if(box)return box
+    box=clip(el.parentElement!)
+    if(doc.defaultView!.getComputedStyle(el).overflow!=='visible'){
+      const own=el.getBoundingClientRect()
+      box={top:Math.max(box.top,own.top),right:Math.min(box.right,own.right),
+        bottom:Math.min(box.bottom,own.bottom),left:Math.max(box.left,own.left)}
+    }
+    clips.set(el,box)
+    return box
+  }
+  let out='',gap=''
+  while(walker.nextNode()){
+    const node=walker.currentNode
+    if(node.nodeType!==TEXT){
+      // Atlanan öğe metinsiz olsa da (DOCX dipnot numarası) iki yanındaki sözcükler birleşmez.
+      if((node as Element).closest(skip)){gap||=' ';continue}
+      const name=(node as Element).localName
+      if(BLOCKS.test(name))gap=name==='br'&&gap!=='\n\n'?'\n':'\n\n'
+      continue
+    }
+    const text=node as Text,parent=text.parentElement!
+    if(parent.closest(skip))continue
+    const box=clip(parent)
+    // Bütünüyle görünüm dışındaki düğüm sözcük sözcük ölçülmez.
+    range.selectNodeContents(text)
+    const whole=range.getBoundingClientRect()
+    if(whole.bottom<box.top||whole.top>box.bottom)continue
+    // Bir düğüm içinde satırlar yalnızca aşağı iner: bütünüyle yukarıda kalan baş, sözcük sözcük
+    // ölçülmeden ikili aramayla geçilir. Her adım yalnızca doğrulanmamış parçayı ölçer.
+    let above=0,high=text.length
+    while(whole.top<box.top&&above<high){
+      const middle=Math.ceil((above+high)/2)
+      range.setStart(text,above);range.setEnd(text,middle)
+      if(range.getBoundingClientRect().bottom<=box.top)above=middle
+      else high=middle-1
+    }
+    // Sınır sözcüğün ortasına düştüyse sözcük başından ölçülür.
+    while(above&&!/\s/.test(text.data[above-1]))above--
+    const words=/\s*\S+\s*|\s+/g
+    words.lastIndex=above
+    for(const word of text.data.matchAll(words)){
+      const start=word.index+word[0].length-word[0].trimStart().length,end=word.index+word[0].trimEnd().length
+      if(end<=start){gap||=' ';continue}
+      range.setStart(text,start);range.setEnd(text,end)
+      const rects=Array.from(range.getClientRects())
+      // Bir düğüm içinde satırlar yalnızca aşağı iner; görünümün altına geçince kalanı ölçülmez.
+      if(rects[0]?.top>box.bottom)break
+      const shown=rects.length>0&&rects.every(r=>r.top>=box.top-.5&&r.bottom<=box.bottom+.5&&r.left>=box.left-.5&&r.right<=box.right+.5)
+      if(!shown){gap||=' ';continue}
+      if(out)out+=gap
+      gap=''
+      out+=word[0]
+    }
+  }
+  return out.trim()
+}
+
 /** `textContent` başından `end` uzunluğu kadar metin; blokların arasına satır sonu koyar.
     Böylece iki paragrafın sözcükleri aramada birbirine yapışmaz. */
 export function textUpTo(root:Node,end:number):string{

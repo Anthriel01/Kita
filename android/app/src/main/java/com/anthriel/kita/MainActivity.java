@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
         if (state != null) setIntent(new Intent(Intent.ACTION_MAIN));
         registerPlugin(DocumentsPlugin.class);
         registerPlugin(ReadingPlugin.class);
+        registerPlugin(NarrationPlugin.class);
         super.onCreate(state);
     }
 }

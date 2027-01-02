@@ -4,6 +4,12 @@
 
 FB2 ve RTF dosyalarını **Dosya aç** veya **Klasörden aç** ile seçebilirsin. Dosya yöneticisi türü tanımazsa Android'in **Birlikte aç** listesinde Kıta görünmeyebilir. Çok sayfalı PDF'de dosya adına dokunup **Sayfa küçük resimleri** seçeneğini aç. Android Geri önce bu paneli kapatır.
 
+## Belge seslendirme
+
+**Dosya adı → Sesli oku** ile görünen metni dinleyebilirsin. Android’in varsayılan metin okuma motorunda yüklü olan ve internet gerektirmediği bildirilen sesler listelenir. Ses listesi boşsa sistemdeki metin okuma ayarlarını kontrol et. Seslendirme için Spotify hesabı gerekmez. Ekran kilitliyken veya uygulama arka plandayken okuma durur.
+
+**Aa → Yazı ve paragraf** ile yüklediğin yazı tipi ve tercihlerin bu cihazda kalır. [Seslendirme, yazı ve dipnot kılavuzu](READER.md#sesli-okuma).
+
 ## Spotify App Remote
 
 1. Spotify uygulamasını telefonuna kur ve giriş yap. Kıta'da sağ üstteki ayarlar düğmesini aç. Kaynak olarak **Spotify · App Remote** seç.

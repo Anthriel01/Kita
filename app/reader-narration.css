@@ -1,0 +1,16 @@
+#docNarration{display:flex;flex-direction:column;gap:8px;flex:0 1 auto;min-width:0;min-height:0;max-height:60dvh;overflow:auto;padding:8px max(12px,calc((100% - 560px)/2));border-block:1px solid var(--line);background:var(--panel);color:var(--ink);overflow-wrap:anywhere}
+#docNarration[hidden]{display:none}
+#docNarration>*{flex:none;box-sizing:border-box;min-width:0;margin:0}
+.narr-head,.narr-rate,.narr-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#narrTitle{margin:0;font-size:16px;font-weight:600}
+#docNarration label,#narrRateValue{font-size:13px;color:var(--muted)}
+#viewer #narrVoice{box-sizing:border-box;width:100%;min-width:0;min-height:44px}
+#viewer #narrRate{width:100%;min-height:44px;padding:0;border:0;background:transparent;accent-color:var(--gold)}
+#viewer #docNarration button{min-height:44px;padding:6px 14px;border:1px solid var(--line);border-radius:10px}
+#viewer #narrToggle,#viewer #narrStop{flex:1}
+#viewer #docNarration #narrToggle{border-color:var(--gold);color:var(--gold);font-weight:600}
+#viewer #docNarration button:disabled{opacity:.5}
+#docNarration :is(button,select,input):focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#narrStatus{font-size:14px;line-height:1.5}
+#narrStatus:empty{display:none}
+.narr-note{font-size:12px;line-height:1.5;color:var(--muted)}

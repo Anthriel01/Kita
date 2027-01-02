@@ -21,10 +21,34 @@ Okuyucuda dosyaya ait işler ile görünüm ayrıdır:
 
 Aynı anda tek panel açıktır.
 
-- Metne dokunmak yalnızca belge menüsünü, **Aa**’yı, İçindekiler’i ve ayraç listesini kapatır. Arama paneli ve not düzenleyicisi dokunuşla kapanmaz; yazdığın yanlışlıkla kaybolmasın diye açık kalır.
+- Metne dokunmak dipnotu, küçük resimleri, belge menüsünü, **Aa**’yı, İçindekiler’i ve ayraç listesini kapatır. Arama paneli ve not düzenleyicisi dokunuşla kapanmaz; yazdığın yanlışlıkla kaybolmasın diye açık kalır.
 - Escape (Android’de geri) açık paneli kapatır; arama, not düzenleyicisi ve alıntı araçları da buna dahildir. Bir sonraki basış belgeyi kapatır.
 - Not düzenleyicisini bu yolla kapatmak **Vazgeç** gibidir: kaydedilmemiş metin silinir.
 - Android’de klavye açıksa ilk geri yalnızca klavyeyi kapatır.
+
+## Sesli okuma
+
+Okumak istediğin bölümü ekrana getir. **Dosya adı → Sesli oku** ile cihazda yüklü bir ses seç, hızı ayarla ve **Başlat** düğmesine dokun. PDF’de önce **Metin görünümü** seçeneğini aç. Yalnızca görüntü içeren sayfalarda seslendirme yoktur.
+
+- Menü açıldığında ekranda görünen metin okunur. Göz atarken seslendirme yapılamaz. Arama seni başka bir satıra götürdüyse okuyucu kayıtlı yerine döner.
+- Tanınan dipnot işaretleri ve dipnot panelindeki açıklamalar seslendirilmez. RTF’de metne gömülü dipnotlar ve kitapta dipnot olarak işaretlenmemiş açıklamalar normal metin gibi okunur.
+- Hız 0,6× ile 1,6× arasında ayarlanır. **Duraklat** ve **Sürdür** ile bulunduğun kısa metin parçasının başından devam edersin. **Durdur** başa döner.
+- Paneli kapatmak, belge veya sayfa değiştirmek okumayı durdurur. Uygulama arka planda veya ekran kilitliyken okumaz. Sonraki sayfaya otomatik geçmez. Müzik sesini kendiliğinden kısmaz.
+- Kıta metni yalnızca tarayıcının veya Android ses motorunun yerel olarak bildirdiği sese verir. Çevrimdışı ses bulunamazsa cihazın ses ayarlarından bir ses paketi yükle ve paneli yeniden aç. Son seçilen ses ve hız cihazda hatırlanır.
+
+## Yazı ve paragraf
+
+**Aa → Yazı ve paragraf** altında metni sola ya da iki yana hizalayabilir, paragraflar arasındaki boşluğu ve ilk satır girintisini değiştirebilirsin. Heceleme için Türkçe veya İngilizce seçebilirsin. Sonuç tarayıcı ve cihazdaki sözlük desteğine bağlıdır. TXT, RTF ve PDF metin görünümü gibi düz metinlerde paragraf aralığı ve girinti uygulanmaz.
+
+- **Kendi yazı tipin** alanından 10 MiB’a kadar bir TTF, OTF, WOFF veya WOFF2 dosyası seç. Yeni bir dosya öncekinin yerini alır. Yüklü yazı tipini **Kişisel yazı** seçeneğiyle tekrar kullanabilirsin.
+- **Yazı tipini kaldır** dosyanın Kıta’daki kopyasını siler. **Paragraf ayarlarını sıfırla** yalnızca paragraf tercihlerini sıfırlar. Yazı tipi ve görünüm ayarları kitaplık yedeğine eklenmez.
+
+## Dipnotlar
+
+Metindeki dipnot işaretine dokun veya klavyede işarete odaklanıp Enter ya da boşluk tuşuna bas. Açıklama altta açılır. Kapatma düğmesi, Escape veya Android Geri ile metne dön. Sayfa ve müzik değişmez.
+
+- EPUB’da `noteref` veya `doc-noteref` olarak işaretlenmiş yerel bağlantılar, FB2’de dipnot gövdesine bağlanan `note` işaretleri ve DOCX’te standart dipnotlar desteklenir.
+- Açıklama en fazla 4.000 karakterlik düz metin olarak gösterilir. Görsel bağlantılar, dış adresler ve Word sonnotları desteklenmez. Kıta açıklamayı ana metne eklemez.
 
 ## Arama
 
@@ -177,7 +201,7 @@ Metni seçince alttaki araçlar açılır: dört renkten biriyle vurgula, **Alı
 | --- | --- |
 | PDF | PDF.js ile sayfa görüntüsü veya dosyadaki metin katmanı. Parola ve taranmış sayfalarda OCR desteği yok. |
 | EPUB | Kitabın içindekiler sırasındaki içerik belgeleri. Yayıncı stili ve etkileşimli içerik çalıştırılmaz. |
-| FB2 | Sıkıştırılmamış FictionBook 2 dosyasında ana metin, bölüm başlıkları ve temel biçimler. Görseller, bağlantı adresleri, dipnotlar ve adlandırılmış gövdeler gösterilmez. En çok 20 MiB. |
+| FB2 | Sıkıştırılmamış FictionBook 2 dosyasında ana metin, bölüm başlıkları ve temel biçimler. Görseller ve bağlantı adresleri gösterilmez. Dipnot gövdesi yalnız işaretten açılır. En çok 20 MiB. |
 | RTF | Düz metin, paragraflar, sekmeler ve satır sonları. Özgün sayfa düzeni, stiller, metin kutuları, üst ve alt bilgiler ile gömülü nesneler gösterilmez. En çok 8 MiB ve 4 milyon karakter. |
 | Markdown, HTML | Başlık, liste, tablo, kod ve alıntılar. Dış bağlantı ve görsel yüklemesi kapalı. |
 | TXT, LOG, JSON, XML, kaynak kodu | Salt okunur metin. UTF-8, işaretli UTF-16 ve Windows-1254. Uzun metinler parçalara bölünür. |
