@@ -9,7 +9,7 @@ export function icon(name:string){
 /** Sonradan eklenen simge yer tutucularını çizer. */
 export const drawIcons=()=>lucide.createIcons()
 
-const byKind:Record<string,string>={epub:'book-open',cbz:'images',jpg:'image',jpeg:'image',png:'image',gif:'image',webp:'image',
+const byKind:Record<string,string>={epub:'book-open',fb2:'book-open',cbz:'images',jpg:'image',jpeg:'image',png:'image',gif:'image',webp:'image',
   csv:'file-spreadsheet',tsv:'file-spreadsheet',xlsx:'file-spreadsheet',pptx:'presentation'}
-const prose=['pdf','txt','md','markdown','html','htm','docx','odt','log']
+const prose=['pdf','txt','md','markdown','html','htm','docx','odt','rtf','log']
 export const fileIcon=(kind:string)=>byKind[kind]??(prose.includes(kind)?'file-text':'file-code')

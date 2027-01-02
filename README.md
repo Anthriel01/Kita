@@ -14,7 +14,7 @@ Kıta, Witcher kitaplarını okurken bulunduğun sahnenin atmosferine göre müz
 
 Üstteki klasör simgeli **Dosya aç** düğmesiyle dosya aç; yanındaki **Kitaplık** daha önce açtıklarını listeler. PC’de **Ctrl+O** veya sürükleyip bırakma, Android’de dosya yöneticisinden **Birlikte aç → Kıta** da kullanılabilir. Telefonunda Kıta listelenmezse dosyayı uygulamanın içinden seç.
 
-- PDF, EPUB, Markdown, TXT, HTML, DOCX, ODT, XLSX, PPTX, CBZ, görseller, tablolar ve kaynak kodu.
+- PDF, EPUB, FB2, RTF, Markdown, TXT, HTML, DOCX, ODT, XLSX, PPTX, CBZ, görseller, tablolar ve kaynak kodu.
 - Üstteki **dosya adı** belge menüsünü açar: başka dosya aç, İçindekiler, kayıtlı konumu unut; PDF için ayrıca metin görünümü ve kitapla sayfa eşleme.
 - Metne bir kez dokunmak çubukları gizler, tekrar dokunmak geri getirir. Telefonun durum ve gezinme çubukları yerinde kalır.
 - **İçindekiler** belgenin kendi başlıklarını gösterir. İleridekiler, sen istemedikçe listelenmez.
@@ -25,6 +25,7 @@ Kıta, Witcher kitaplarını okurken bulunduğun sahnenin atmosferine göre müz
 - **Kitaplık → Klasörden aç** senin seçtiğin klasörün doğrudan içindeki desteklenen dosyaları listeler; adla arar, türe göre süzer. Yalnızca dokunduğun dosya okunur; klasör izni ve dosya listesi saklanmaz.
 - **Aa** yalnızca görünümü değiştirir: boyut ve zemin; metin belgelerinde yazı ailesi, satır aralığı ve metin genişliği.
 - Büyüteç açık sayfada veya **Belgede ara** ile kaldığın yere kadar Türkçe arar. EPUB, TXT, Markdown, DOCX gibi uzun metinlerde sınır ekranda gördüğün son satırdır; PDF’de kaldığın sayfadır. İlerisi, sen **Tüm belge**yi seçmedikçe taranmaz ve vurgulanmaz.
+- Bir haritayı ya da çizimi bulmak için PDF menüsünden **Sayfa küçük resimleri** seçeneğini aç. Kaldığın sayfadan sonrası gizlidir. Bir sayfaya göz atmak okuma konumunu veya müziği değiştirmez.
 - Taranmış PDF için belge menüsündeki **Sayfa düzeni** kenarları kırpar ve iki sayfalık yatay taramayı alt alta böler. Ayar belge başına hatırlanır.
 - Sonuçtan veya ayraçtan göz atarken okuma konumun ve müzik değişmez. **Kaldığım yere dön** veya **Buradan devam et**.
 - Alttaki tek **ayraç** düğmesi sayfayı işaretleme, not ve ayraç listesini birlikte açar. Nota karakter etiketi ve o anki parçayı ekleyebilirsin. Eşlenmiş PDF’de sahne bilgisi de saklanır.

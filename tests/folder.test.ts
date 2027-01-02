@@ -63,6 +63,11 @@ test('formats match the reader and the Android plugin',()=>{
   const kotlin=read('android/app/src/main/java/com/anthriel/kita/DocumentsPlugin.kt').match(/val EXTENSIONS = setOf\(([^)]*)\)/)![1]
   assert.deepEqual([...FORMATS].sort(),[...kotlin.matchAll(/"([a-z0-9]+)"/g)].map(m=>m[1]).sort())
   for(const kind of read('app/formats.ts').match(/const codes='([^']+)'/)![1].split(' '))assert(FORMATS.has(kind),kind)
+  const manifest=read('android/app/src/main/AndroidManifest.xml')
+  for(const kind of ['fb2','rtf']){
+    assert(FORMATS.has(kind),kind)
+    assert(manifest.includes('android:pathPattern=".*\\\\.'+kind+'"'),kind)
+  }
 })
 
 test('hidden, unsupported and unsafe names are not listed',()=>{

@@ -1,6 +1,8 @@
 ﻿import {marked} from 'marked'
 import sanitize from 'dompurify'
 import {openArchive,imageType} from './archives.ts'
+import {openFb2} from './fb2.ts'
+import {openRtf} from './rtf.ts'
 import {cleanTitle,lazyOutline,pdfOutline,OUTLINE_LIMIT,type PdfTarget} from './reader-outline.ts'
 
 /** `index` sıfır tabanlı kaynak sayfası, `level` sıfır tabanlı derinlik.
@@ -14,9 +16,12 @@ export type DocumentSource={
   text?(index:number):Promise<string>
   /** Belgenin kendi içindekiler yapısı, sayfa sırasıyla. İlk çağrıda okunur; yoksa veya okunamazsa boştur. */
   outline?():Promise<OutlineEntry[]>
+  /** Sayfanın küçük çizimi. Yalnızca PDF'de vardır; ana çizimi etkilemez. */
+  thumbnail?(index:number):Promise<HTMLCanvasElement>
   dispose():void
 }
 const noop=()=>{}
+const THUMB={width:240,height:320}
 /** Belgeden gelmeyen uyarı metinleri. Öğe kimliğiyle tutulur; belge içeriği bu işareti taklit edemez. */
 export const placeholders=new WeakSet<Element>()
 export const extension=(file:File)=>file.name.split('.').pop()!.toLowerCase()
@@ -126,6 +131,8 @@ async function pdf(file:File):Promise<DocumentSource>{
     const doc=await task.promise
     let drawing:ReturnType<import('pdfjs-dist').PDFPageProxy['render']>|undefined
     const words=(items:TextItems)=>joined(items).normalize('NFC').trim()
+    // Küçük resim çizimleri ana çizimden ayrı izlenir; belge kapanınca durdurulur.
+    const thumbs=new Set<ReturnType<import('pdfjs-dist').PDFPageProxy['render']>>()
     // Yer imi konumları içindekiler istenince dolar; öncesinde çizim değişmez.
     let targets=new Map<number,PdfTarget[]>()
     const contents=lazyOutline(async alive=>{
@@ -133,7 +140,28 @@ async function pdf(file:File):Promise<DocumentSource>{
       targets=found.targets
       return found.entries
     })
-    return {count:doc.numPages,outline:contents.read,dispose(){contents.dispose();drawing?.cancel();void task.destroy()},
+    let closed=false
+    return {count:doc.numPages,outline:contents.read,dispose(){closed=true;contents.dispose();drawing?.cancel();for(const t of thumbs)t.cancel();void task.destroy()},
+    async thumbnail(i){
+      const page=await doc.getPage(i+1),canvas=document.createElement('canvas')
+      let drawn:ReturnType<typeof page.render>|undefined
+      try{
+        if(closed)throw Error('Belge kapatıldı.')
+        const base=page.getViewport({scale:1})
+        const viewport=page.getViewport({scale:Math.min(THUMB.width/base.width,THUMB.height/base.height)})
+        canvas.width=Math.max(1,Math.floor(viewport.width));canvas.height=Math.max(1,Math.floor(viewport.height))
+        drawn=page.render({canvas,viewport})
+        thumbs.add(drawn)
+        await drawn.promise
+        return canvas
+      }catch(e){
+        canvas.width=canvas.height=0
+        throw e
+      }finally{
+        if(drawn)thumbs.delete(drawn)
+        page.cleanup()
+      }
+    },
     async text(i){
       const page=await doc.getPage(i+1)
       try{return words((await page.getTextContent()).items)}finally{page.cleanup()}
@@ -172,6 +200,8 @@ export async function readDocument(file:File):Promise<DocumentSource>{
   if(!file.size)throw Error('Bu dosya boş.')
   if(file.size>80*1024*1024)throw Error('Dosya 80 MB sınırını aşıyor.')
   if(kind==='pdf')return pdf(file)
+  if(kind==='fb2')return openFb2(file)
+  if(kind==='rtf')return openRtf(file)
   if(['epub','docx','odt','pptx','xlsx','cbz'].includes(kind))return openArchive(file)
   if(['jpg','jpeg','webp','png','gif'].includes(kind)){
     const info=imageType(new Uint8Array(await file.slice(0,1024*1024).arrayBuffer()))

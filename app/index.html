@@ -99,6 +99,7 @@
 <div id="docMenu" role="group" aria-label="Belge işlemleri" hidden>
 <button id="docOpen"><i data-lucide="folder-open"></i>Başka dosya aç</button>
 <button id="docContentsOpen" aria-controls="docContents" hidden><i data-lucide="table-of-contents"></i>İçindekiler</button>
+<button id="docThumbsOpen" aria-controls="docThumbs" hidden><i data-lucide="layout-grid"></i>Sayfa küçük resimleri</button>
 <label id="pdfTextLabel"><i data-lucide="align-left"></i>Metin görünümü<input type="checkbox" id="pdfText"></label>
 <label id="docLinkLabel"><i data-lucide="link-2"></i><span id="docLinkTitle"></span><input type="checkbox" id="docLink"></label>
 <button id="docForget"><i data-lucide="rotate-ccw"></i>Kayıtlı konumu unut</button>
@@ -130,6 +131,7 @@
 <ol id="docContentsList" aria-label="Başlıklar"></ol>
 <button type="button" id="docContentsAll" hidden>Tüm başlıkları göster · spoiler olabilir</button>
 </div>
+<section id="docThumbs" aria-label="Sayfa küçük resimleri" tabindex="-1" hidden></section>
 <div id="docNotice" role="status" hidden></div>
 <div id="docScroll" tabindex="0" aria-describedby="docFocusHint" aria-keyshortcuts="Enter"><div id="docPage"></div></div>
 <span id="docFocusHint" hidden>Denetimleri gizlemek veya göstermek için metne dokun ya da Enter tuşuna bas.</span>

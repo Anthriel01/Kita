@@ -1,5 +1,13 @@
 # Kıta ilerleme kaydı
 
+## 1.8.0 (versionCode 10)
+
+- FB2 ve RTF belgelerini Windows ve Android’de açma, klasörden seçme, arama ve metin seçimi.
+- Çok sayfalı PDF’lerde belge menüsünden küçük resimlerle gezinme. Okunmamış sayfalar yalnızca açık seçimle görünür. Göz atmak gerçek konumu ve müziği değiştirmez.
+- Küçük resimler açıkken yön tuşları arkadaki belgeyi çevirmez. **Buradan devam et** paneli kapatır ve yeni sınırı uygular. FB2 dipnot gövdesi tek başına ana metin sayılmaz. [Biçimler ve sınırlar](READER.md).
+- Tip denetimi, 213 birim ve paket testi, 8 arayüz kontrolü, 95 okuyucu senaryosu ve 11 Kotlin testi geçti. 320 ve 900 px görünümleri kontrol edildi.
+- İmzalı APK Android 15 emülatöründe 1.7.0 üzerine kuruldu. PDF konumu, ayraç, favori ve çevrimdışı kopya korundu. Küçük resim sınırı, göz atma, Android Geri, FB2 içindekileri, RTF Türkçe karakterleri, klasör seçimi ve dosya açma denendi. Fiziksel cihaz denenmedi.
+
 ## 1.7.0 (versionCode 9)
 
 - Kitaplık: ad, yazar ve seriyle arama; liste/ızgara; seri sırası. Belge seçeneklerinde **Bilgi ve kapak** (elle bilgi; görselden veya ilk sayfadan kapak). Kayıtlar `catalog-v1`, `catalog-view-v1`, IndexedDB `kita-catalog`; raftan kaldırınca ve geçmiş temizlenince silinir.
@@ -67,15 +75,6 @@ Okuma ekranı sadeleştirildi; yeni özellik yok.
 - Yazı ailesi, satır aralığı ve metin genişliği ayarı.
 - Kod: `app/reader-search.ts`, `app/reader-notes.ts`, `app/reader-store.ts`, `app/reader-text.ts`.
 - 31 birim ve paket testi, 8 ana arayüz senaryosu, 34 okuyucu senaryosu geçti. İmzalı APK Android 15 emülatöründe denendi. PDF arama kapsamı, önizlemede not ve parça kaydı, tekrar açınca konum ve notların korunması, Markdown ve yazı ayarları doğrulandı. Fiziksel cihazda denenmedi.
-
-### 1.2.0 sonrasındaki plan
-
-Bu listedeki içindekiler ve son okunanlar rafı 1.3.0 ile eklendi.
-
-1. Ayraç ve notları dışa/içe aktarma ile tek yerden notlarda arama 1.4.0 ile eklendi.
-2. Klasör listeleme, ayrı ve isteğe bağlı **Klasörden aç** adımı olarak 1.6.0 ile eklendi. (İçindekiler ve açılan belgeler rafı 1.3.0’da eklendi.)
-3. Alıntı ve vurgu 1.4.0, uzun “sayfalarda” spoiler sınırını görülen satıra indirme 1.5.0 ile eklendi.
-4. Taranmış PDF için kenar kırpma ve çift sayfa bölme 1.5.0 ile eklendi.
 
 ## 1.1.0
 

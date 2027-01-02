@@ -44,7 +44,7 @@ class DocumentsPlugin : Plugin() {
         val BACKUP_NAME = Regex("[A-Za-z0-9_-]{1,60}\\.json")
         val EXTENSIONS = setOf(
             "pdf", "md", "markdown", "txt", "log", "csv", "tsv", "json", "xml", "html", "htm",
-            "epub", "docx", "odt", "xlsx", "pptx", "cbz", "jpg", "jpeg", "png", "webp", "gif",
+            "epub", "fb2", "docx", "odt", "rtf", "xlsx", "pptx", "cbz", "jpg", "jpeg", "png", "webp", "gif",
             "js", "mjs", "cjs", "jsx", "ts", "tsx", "py", "java", "kt", "kts", "c", "h", "cpp",
             "hpp", "cc", "cs", "go", "rs", "rb", "php", "swift", "sh", "bat", "ps1", "sql", "css",
             "scss", "less", "yaml", "yml", "toml", "ini", "cfg", "conf", "gradle", "lua", "dart",
@@ -67,6 +67,13 @@ class DocumentsPlugin : Plugin() {
             "application/epub+zip" to "epub",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document" to "docx",
             "application/vnd.oasis.opendocument.text" to "odt",
+            "application/x-fictionbook+xml" to "fb2",
+            "application/x-fictionbook" to "fb2",
+            "application/x-fb2+xml" to "fb2",
+            "application/fb2+xml" to "fb2",
+            "application/rtf" to "rtf",
+            "application/x-rtf" to "rtf",
+            "text/rtf" to "rtf",
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" to "xlsx",
             "application/vnd.openxmlformats-officedocument.presentationml.presentation" to "pptx",
             "application/vnd.comicbook+zip" to "cbz",

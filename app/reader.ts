@@ -7,6 +7,7 @@ import {createPdfView} from './pdf-view.ts'
 import {createNotes} from './reader-notes.ts'
 import {icon,drawIcons,fileIcon} from './reader-icons.ts'
 import {createContents} from './reader-contents.ts'
+import {createThumbnails} from './reader-thumbnails.ts'
 import {rememberBook} from './reader-shelf.ts'
 import {initReadingStats,statsChanged} from './reader-stats.ts'
 import {createQuotes} from './reader-quotes.ts'
@@ -28,9 +29,9 @@ const btn=(id:string)=>el<HTMLButtonElement>(id)
 const dialog=el<HTMLDialogElement>('viewer'),area=el('docScroll'),page=el('docPage'),number=input('docNumber')
 const flow=input('pdfText'),link=input('docLink'),query=input('docQuery'),tone=el<HTMLSelectElement>('docTone')
 const prefs=el('docOptions'),search=el('docFinder'),marks=el('docMarks'),editor=el('docEditor'),actions=el('docMenu'),headings=el('docContents')
-const quoting=el('docQuotes')
+const quoting=el('docQuotes'),thumbs=el('docThumbs')
 // Aynı anda tek panel açık kalır; her biri onu açan düğmeye bağlıdır. Alıntı paneli seçimle açılır.
-const panels:[HTMLElement,HTMLButtonElement?][]=[[actions,btn('docMenuButton')],[prefs,btn('docPrefs')],[search,btn('docFind')],[marks,btn('docMark')],[editor,btn('docMark')],[quoting],[headings,btn('docMenuButton')]]
+const panels:[HTMLElement,HTMLButtonElement?][]=[[actions,btn('docMenuButton')],[prefs,btn('docPrefs')],[search,btn('docFind')],[marks,btn('docMark')],[editor,btn('docMark')],[quoting],[headings,btn('docMenuButton')],[thumbs,btn('docMenuButton')]]
 const trailBar=el('docTrail'),forgetAsk=el('docForgetAsk')
 const topBar=dialog.querySelector<HTMLElement>('.folio-top')!,bottomBar=dialog.querySelector<HTMLElement>('.folio-bottom')!
 const looks=['font','leading','width'] as const
@@ -66,7 +67,7 @@ const searchMoved=()=>!!lookout&&Math.abs(area.scrollTop-lookout.landed)<=2
 const covered=()=>panels.some(([panel])=>!panel.hidden)
 const reading=()=>anchor?.index??index
 // Kaydırma oranı geçici paneller kapalıymış gibi ölçülür; geçmiş çubuğu veya arama açıkken konum kaymaz.
-const span=()=>Math.max(1,[trailBar,actions,search,prefs,marks,editor,quoting,headings,el('docNotice')]
+const span=()=>Math.max(1,[trailBar,actions,search,prefs,marks,editor,quoting,headings,thumbs,el('docNotice')]
   .reduce((height,panel)=>height-panel.offsetHeight,area.scrollHeight-area.clientHeight))
 const layout=()=>[zoom,area.clientWidth,flow.checked,pdfView.signature(),...looks.map(name=>look[name].value)].join()
 function remember(){
@@ -106,6 +107,8 @@ function dispose(){
   capture()
   ready=false;rendering++;key=''
   statsChanged()
+  // Küçük resimler belgeden önce bırakılır.
+  gallery.close();thumbs.hidden=true
   source?.dispose();source=undefined
   anchor=lookout=seen=undefined;trail=[];visitStart=0;forgotten=false
   pdfView.close()
@@ -138,6 +141,7 @@ function menu(target?:HTMLElement,own=false){
   if(target&&!own)focusMode(false)
   const leaving=!quoting.hidden&&target!==quoting&&!own
   const closingSearch=!search.hidden&&target!==search&&target!==quoting
+  const galleryShown=!thumbs.hidden
   for(const [panel] of panels)panel.hidden=panel!==target
   for(const [,opener] of panels)
     opener?.setAttribute('aria-expanded',String(panels.some(([panel,other])=>other===opener&&panel===target)))
@@ -147,6 +151,8 @@ function menu(target?:HTMLElement,own=false){
   if(search.hidden&&target!==quoting&&hits.length){clearHits();quotes.render()}
   // Panel kapanınca görünüm uzar; eşleşmeye kaydırılmış sayfa okunmamış satır açmasın.
   if(closingSearch&&searchMoved()&&reach()<Infinity&&area.scrollTop>lookout!.from.top)area.scrollTop=lookout!.from.top
+  if(galleryShown&&thumbs.hidden)gallery.close()
+  else if(!galleryShown&&!thumbs.hidden)gallery.open()
   if(!covered())sight()
   statsChanged()
 }
@@ -171,6 +177,7 @@ function controls(doc?:DocumentSource){
   enable('docFind',!!doc&&!image())
   for(const id of ['docPrefs','docMark','docForget'])enable(id,!!doc)
   enable('docContentsOpen',!!doc?.outline)
+  enable('docThumbsOpen',kind==='pdf'&&!!doc&&doc.count>1)
   el('docPager').hidden=!doc||doc.count<2
   el('pdfTextLabel').hidden=el('docLinkLabel').hidden=!doc||kind!=='pdf'
 }
@@ -286,6 +293,7 @@ const valid=(n:number)=>!!source&&Number.isInteger(n)&&n>=0&&n<source.count
 function jumpTo(n:number){
   if(!valid(n)){number.value=String(index+1);return}
   if(n===index)return
+  if(!thumbs.hidden)menu()
   capture()
   push(here())
   void show(n)
@@ -330,6 +338,8 @@ function home(){
 function adopt(){
   const stop=anchor
   if(!stop)return
+  // Okuma sınırı değişir; açık küçük resimler eski sınırı göstermesin.
+  if(!thumbs.hidden)menu()
   anchor=lookout=seen=undefined
   // Yeni konum açık görünümde başlar; eski yere dönüş görünümü değiştirmez.
   trail=trail.slice(0,visitStart).concat({...stop,visit:false,graphic:false})
@@ -419,6 +429,21 @@ const contents=createContents({
   loaded:remark,
   visit:entry=>void toHeading(entry)
 })
+const gallery=createThumbnails({
+  source:()=>source,current:reading,
+  // Küçük resimden gitmek de göz atmadır: gerçek konum, süre ve müzik yerinde kalır.
+  visit:n=>{
+    menu()
+    area.focus({preventScroll:true})
+    void visit(n)
+  },
+  close:()=>{menu();btn('docMenuButton').focus({preventScroll:true})}
+})
+/** Alt çubuktan sayfa değişince eski sayfayı gösteren küçük resim paneli kapanır. */
+function turn(n:number){
+  if(!thumbs.hidden)menu()
+  void show(n)
+}
 let hits:HTMLElement[]=[],hit=-1
 function clearHits(){
   for(const node of hits)node.replaceWith(document.createTextNode(node.textContent||''))
@@ -595,7 +620,7 @@ area.onclick=e=>{
   const start=press
   press=undefined
   // Metne dokunmak menüleri kapatır. Arama ve not taslağı açık kalır.
-  if(!actions.hidden||!prefs.hidden||!marks.hidden||!headings.hidden){menu();return}
+  if(!actions.hidden||!prefs.hidden||!marks.hidden||!headings.hidden||!thumbs.hidden){menu();return}
   // Çift tıklayıp sözcük seçmek ilk tıklamanın geçişini geri alır.
   if(e.detail>1){
     if(tapped)focusMode(!focused())
@@ -618,8 +643,9 @@ btn('docContentsOpen').onclick=e=>{
 }
 window.addEventListener('pagehide',()=>capture())
 btn('docClose').onclick=()=>{capture();dialog.close()}
-btn('docNext').onclick=()=>void show(index+1)
-btn('docPrev').onclick=()=>void show(index-1)
+btn('docThumbsOpen').onclick=()=>menu(thumbs) // Odağı panel kendisi alır.
+btn('docNext').onclick=()=>turn(index+1)
+btn('docPrev').onclick=()=>turn(index-1)
 el('docJump').onsubmit=e=>{e.preventDefault();jumpTo(number.valueAsNumber-1);number.blur()}
 number.onchange=()=>{if(number.valueAsNumber!==index+1)jumpTo(number.valueAsNumber-1)}
 btn('docMenuButton').onclick=e=>toggle(actions,e)
@@ -712,7 +738,7 @@ dialog.addEventListener('keydown',e=>{
     return
   }
   if(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||e.target instanceof HTMLTextAreaElement)return
-  if(!e.altKey&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&area.scrollWidth<=area.clientWidth&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
+  if(!e.altKey&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&area.scrollWidth<=area.clientWidth&&thumbs.hidden&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
     e.preventDefault();void show(index+(e.key==='ArrowLeft'?-1:1))
   }
   if((e.ctrlKey||e.metaKey)&&e.key==='f'){e.preventDefault();btn('docFind').click()}

@@ -33,7 +33,7 @@ Aynı anda tek panel açıktır.
 **Belgede ara** düğmesi metin belgelerinde (tek sayfalık olsalar da) ve birden fazla sayfalı PDF ile tablolarda çıkar.
 
 - Varsayılan kapsam **Okuduğum yere kadar**. Önceki sayfalar ve kaldığın sayfa taranır; sonraki sayfalar taranmaz.
-- **Uzun metinde sınır ekranda gördüğün son satırdır.** EPUB, TXT, kaynak kodu, Markdown, HTML, DOCX, ODT ve PPTX’te kaldığın sayfa yalnızca okuma alanında tamamı görünmüş son satıra kadar taranır ve vurgulanır. Yarım görünen satır dahil edilmez. Yukarıda kalan satırlar dahildir.
+- **Uzun metinde sınır ekranda gördüğün son satırdır.** EPUB, FB2, RTF, TXT, kaynak kodu, Markdown, HTML, DOCX, ODT ve PPTX’te kaldığın sayfa yalnızca okuma alanında tamamı görünmüş son satıra kadar taranır ve vurgulanır. Yarım görünen satır dahil edilmez. Yukarıda kalan satırlar dahildir.
 - **PDF, CSV, TSV ve XLSX’te sınır sayfa düzeyindedir:** kaldığın sayfanın tamamı taranır.
 - Sınır gerçek okuma yerine göredir. Göz atmak (sonuç, ayraç, alıntı, İçindekiler) ve aramanın eşleşmeye kaydırması onu ilerletmez. Kendin ilerledikçe genişler, geri kaydırınca geri gelir.
 - Kaldığın sayfadan ileriye göz atarken uzun metinde sayfa içi vurgu yapılmaz.
@@ -51,6 +51,14 @@ PDF’nin belge menüsünde **Sayfa düzeni**. Yalnızca sayfa görünümünde �
 - Ayar belge başına bu cihazda saklanır ve yedeğe girmez. **Düzeni sıfırla** veya **Kayıtlı konumu unut** siler.
 - Okuma sırası her zaman soldan sağadır; otomatik boşluk algılama veya eğrilik düzeltme yoktur.
 
+## PDF sayfa küçük resimleri
+
+Çok sayfalı bir PDF’de dosya adına, ardından **Sayfa küçük resimleri** seçeneğine dokun. Örneğin bir haritaya dönmek için görünümünden tanıdığın sayfayı seç. **Kaldığım yere dön** seni okuduğun satıra geri götürür. **Buradan devam et** ile o sayfaya kalıcı olarak geçebilirsin.
+
+- **Okuduğum yere kadar** açıkken Kıta ilerideki sayfaların küçük resimlerini oluşturmaz. **Tüm sayfalar** seçimi yalnızca panel kapanana kadar geçerlidir.
+- Her grupta en fazla altı sayfa görünür. **Önceki** ve **Sonraki** ile grupları, klavyede yön tuşlarıyla sayfaları gez. Enter ile seç, Escape veya Android Geri ile paneli kapat.
+- Küçük resimler PDF’nin özgün sayfalarını gösterir. Kenar kırpma ve çift sayfa ayarları okuyucuda uygulanır. Küçük resimler kitaplığa kaydedilmez.
+
 ## Sayfa geçmişi ve göz atma
 
 Sayfa numarasıyla atlayınca alttaki **← Sayfa** düğmesi önceki yerine, aynı kaydırmayla döner.
@@ -65,6 +73,7 @@ Belge menüsünden açılır. Başlıklar belgenin kendi yapısından okunur; ta
 | --- | --- |
 | PDF | Dosyanın yer imleri |
 | EPUB | Gezinme (nav) veya NCX dosyası |
+| FB2 | Ana metindeki bölüm başlıkları |
 | DOCX, ODT | Başlık stilleri |
 | Markdown, HTML | `h1`–`h6` başlıkları |
 
@@ -168,6 +177,8 @@ Metni seçince alttaki araçlar açılır: dört renkten biriyle vurgula, **Alı
 | --- | --- |
 | PDF | PDF.js ile sayfa görüntüsü veya dosyadaki metin katmanı. Parola ve taranmış sayfalarda OCR desteği yok. |
 | EPUB | Kitabın içindekiler sırasındaki içerik belgeleri. Yayıncı stili ve etkileşimli içerik çalıştırılmaz. |
+| FB2 | Sıkıştırılmamış FictionBook 2 dosyasında ana metin, bölüm başlıkları ve temel biçimler. Görseller, bağlantı adresleri, dipnotlar ve adlandırılmış gövdeler gösterilmez. En çok 20 MiB. |
+| RTF | Düz metin, paragraflar, sekmeler ve satır sonları. Özgün sayfa düzeni, stiller, metin kutuları, üst ve alt bilgiler ile gömülü nesneler gösterilmez. En çok 8 MiB ve 4 milyon karakter. |
 | Markdown, HTML | Başlık, liste, tablo, kod ve alıntılar. Dış bağlantı ve görsel yüklemesi kapalı. |
 | TXT, LOG, JSON, XML, kaynak kodu | Salt okunur metin. UTF-8, işaretli UTF-16 ve Windows-1254. Uzun metinler parçalara bölünür. |
 | CSV, TSV | Tablo, sayfada 150 veri satırı. Virgül, noktalı virgül veya sekme. |
@@ -176,7 +187,7 @@ Metni seçince alttaki araçlar açılır: dört renkten biriyle vurgula, **Alı
 | XLSX | Görünür sayfalardaki kayıtlı değerler. Formüller çalıştırılmaz. Sayfa başına en çok 2.000 satır, 100 sütun, 40.000 hücre. |
 | CBZ, JPG, PNG, WebP, GIF | CBZ içindeki resimler doğal dosya adı sırasıyla gösterilir. |
 
-Dosya başına 80 MiB, metin tabanlı dosyalarda 8 MiB sınırı vardır. HTML ve Markdown görünümleri en fazla 1,5 milyon karakter kabul eder. Şifreli arşivler, DRM, ZIP64, parçalı arşivler, CBR ve eski ikili Office biçimleri desteklenmez. Büyük veya bozuk belgeler bellek ve açılmış veri sınırları nedeniyle reddedilebilir. Güncel bir tarayıcı veya Android System WebView kullan.
+Dosya başına 80 MiB, FB2 dışındaki düz metin dosyalarında 8 MiB sınırı vardır. HTML ve Markdown görünümleri en fazla 1,5 milyon karakter kabul eder. Şifreli arşivler, DRM, ZIP64, parçalı arşivler, CBR ve eski ikili Office biçimleri desteklenmez. Büyük veya bozuk belgeler bellek ve açılmış veri sınırları nedeniyle reddedilebilir. Güncel bir tarayıcı veya Android System WebView kullan.
 
 ## Müzik
 

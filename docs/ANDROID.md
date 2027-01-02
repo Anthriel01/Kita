@@ -2,6 +2,8 @@
 
 [Güncel imzalı APK’yı indir](https://github.com/Anthriel01/Kita/releases/latest/download/Kita.apk). İlk açılışta Spotify bağlantısı seçilir. Telefon kendi başına çalışır. Bilgisayara veya PDF yüklemeye gerek yoktur. Kitaplar, bölümler ve müzik seçimleri uygulamadadır. PDF metni, kişisel liste dökümü ve ses dosyaları pakete girmez. Yerel belgeleri üstteki klasör simgeli **Dosya aç** düğmesiyle açabilirsin. Sistem dosya seçicisi yalnızca seçtiğin dosyayı paylaşır. İstersen **Kitaplık → Klasörden aç** ile bir klasör seçebilirsin; Kıta yalnızca o klasörün doğrudan içindeki desteklenen dosyaları listeler, depolama izni istemez ve seçimi kalıcı olarak saklamaz. [Okuyucu ve sınırları](READER.md).
 
+FB2 ve RTF dosyalarını **Dosya aç** veya **Klasörden aç** ile seçebilirsin. Dosya yöneticisi türü tanımazsa Android'in **Birlikte aç** listesinde Kıta görünmeyebilir. Çok sayfalı PDF'de dosya adına dokunup **Sayfa küçük resimleri** seçeneğini aç. Android Geri önce bu paneli kapatır.
+
 ## Spotify App Remote
 
 1. Spotify uygulamasını telefonuna kur ve giriş yap. Kıta'da sağ üstteki ayarlar düğmesini aç. Kaynak olarak **Spotify · App Remote** seç.

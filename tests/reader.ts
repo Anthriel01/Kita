@@ -3170,3 +3170,221 @@ scenario(viewport.width+' pikselde arama, ızgara, bilgi, okuma süresi ve sözc
   await page.click('.kword-edit')
   await fitsShelf(page,'sozcuk-duzenle')
 },viewport)
+
+// ---------------------------------------------------------------- FB2, RTF ve sayfa küçük resimleri
+
+const shot=async(page:Page,name:string)=>{
+  if(process.env.KITA_SHOTS)await page.screenshot({path:'.private/ui-1.8/'+page.viewportSize()!.width+'-'+name+'.png'})
+}
+const viewports=[{width:320,height:640},{width:900,height:760}]
+const filler=(name:string)=>Array.from({length:60},(_,i)=>`<p>${name} satırı ${i}, uzunca bir cümle.</p>`).join('')
+const fb2=`<?xml version="1.0" encoding="utf-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description/><body>
+<section><title><p>Kaynak Suyu</p></title><p>ortakiz ${SECRET}</p>${filler('Kaynak')}<p>dipteki</p></section>
+<section><title><p>Uzak Kıyı</p></title><p>ortakiz sonraki</p>${filler('Kıyı')}</section></body></FictionBook>`
+
+for(const viewport of viewports)
+scenario(viewport.width+' pikselde FB2 başlığı ve metni akar; arama okunan yerde biter, küçük resim düğmesi çıkmaz',async page=>{
+  await open(page,save('kitap.fb2',fb2))
+  await shows(page,'Kaynak satırı 0,')
+  assert.equal(await page.locator('#docPage h2').innerText(),'Kaynak Suyu')
+  assert.equal(await page.textContent('#docKind'),'FB2')
+  assert.match((await page.textContent('#docCount'))!,/\/ 2/)
+  await fileMenu(page)
+  assert(await page.locator('#docContentsOpen').isVisible())
+  assert.equal(await page.locator('#docThumbsOpen').isVisible(),false)
+  await page.click('#docMenuButton')
+  await search(page,'ORTAKİZ')
+  assert.deepEqual(await results(page),['Sayfa 1'])
+  await search(page,'dipteki')
+  assert.deepEqual(await results(page),[],'ekranda görülmemiş satır arandı')
+  await search(page,'ortakiz','all')
+  assert.deepEqual(await results(page),['Sayfa 1','Sayfa 2'])
+  await shot(page,'fb2-arama')
+},viewport)
+
+/** Windows-1254 baytları `\'hh`, tabloda olmayan karakterler `\uN?` olarak yazılır. */
+const rtfText=(text:string)=>{
+  const turkish:Record<string,string>={'ç':'e7','ğ':'f0','ı':'fd','ö':'f6','ş':'fe','ü':'fc','Ç':'c7','Ğ':'d0','İ':'dd','Ö':'d6','Ş':'de','Ü':'dc'}
+  return Array.from(text,c=>c.charCodeAt(0)<128?c:turkish[c]?"\\'"+turkish[c]:'\\u'+c.charCodeAt(0)+'?').join('')
+}
+const rtf='{\\rtf1\\ansi\\ansicpg1254\\deff0{\\fonttbl{\\f0\\fcharset162 Times New Roman;}}\\f0 '+
+  rtfText('Irmak kıyısında Ilgaz bekledi.')+'\\par '+rtfText('Şoför İğne ağacını gördü — ')+SECRET+'\\par}'
+
+for(const viewport of viewports)
+scenario(viewport.width+' pikselde RTF Türkçe okunur; seçimden vurgu ve sayfa notu yeniden açılışta durur',async page=>{
+  const file=save('metin.rtf',rtf)
+  await open(page,file)
+  await shows(page,'Irmak kıyısında Ilgaz bekledi.')
+  await shows(page,'Şoför İğne ağacını gördü —')
+  assert.equal(await page.textContent('#docKind'),'RTF')
+  await highlight(page,'İğne ağacını','quoteMark-green')
+  await note(page,'Türkçe ağaç notu')
+  assert.deepEqual(await words(page),['İğne ağacını:green'])
+  await shot(page,'rtf-not')
+  await close(page)
+  await open(page,file)
+  await shows(page,'İğne ağacını')
+  await repainted(page)
+  assert.deepEqual(await painted(page),{green:['İğne ağacını']})
+  await marksPanel(page)
+  assert.match((await page.textContent('#docMarks'))!,/Türkçe ağaç notu/)
+},viewport)
+
+/** pdf.js işçisinden çizim komutu istenen sayfalar. */
+const spyDraws=(page:Page)=>page.addInitScript(()=>{
+  const send=Worker.prototype.postMessage
+  ;(window as any).drawnPages=[]
+  Worker.prototype.postMessage=function(this:Worker,message:any,...rest:any[]){
+    if(message?.action==='GetOperatorList')(window as any).drawnPages.push(message.data.pageIndex)
+    return (send as any).call(this,message,...rest)
+  } as typeof send
+})
+const drawnPages=(page:Page)=>page.evaluate(()=>(window as any).drawnPages as number[])
+async function thumbnails(page:Page,count:number){
+  await fileMenu(page)
+  await page.click('#docThumbsOpen')
+  await page.waitForFunction(n=>document.querySelectorAll('#thumbList canvas').length===n,count)
+}
+const thumb=(page:Page,n:number)=>page.click('#thumbList [data-page="'+(n-1)+'"]')
+const thumbNames=(page:Page)=>page.locator('#thumbList button').evaluateAll(list=>list.map(b=>b.getAttribute('aria-label')))
+const sheet=(from:number,to:number,here=0)=>Array.from({length:to-from+1},(_,i)=>'Sayfa '+(from+i)+(from+i===here?', kaldığın yer':''))
+const mainPage=(page:Page)=>page.inputValue('#page')
+
+for(const viewport of viewports)
+scenario(viewport.width+' pikselde küçük resimler okunan sayfada biter; önizleme konumu ve müziği taşımaz',async page=>{
+  await spyDraws(page)
+  await start(page)
+  const file=save('kucuk.pdf',pdf(20))
+  await open(page,file)
+  await drawn(page)
+  await jump(page,8)
+  await drawn(page)
+  await fileMenu(page)
+  await page.check('#docLink')
+  await page.waitForFunction(()=>document.querySelector<HTMLInputElement>('#page')!.value==='8')
+  assert.equal((await record(page)).index,7)
+  await page.evaluate(()=>{(window as any).drawnPages=[]})
+  commands=[]
+
+  await thumbnails(page,2)
+  assert.deepEqual(await thumbNames(page),sheet(7,8,8))
+  assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('aria-current')),'page')
+  await page.click('#thumbPrev')
+  await page.waitForFunction(()=>document.querySelectorAll('#thumbList canvas').length===6)
+  assert.deepEqual(await thumbNames(page),sheet(1,6))
+  assert((await drawnPages(page)).every(i=>i<8),'okunmamış sayfa çizildi: '+await drawnPages(page))
+  const sizes=await page.locator('#thumbList canvas').evaluateAll(list=>list.map(c=>[(c as HTMLCanvasElement).width,(c as HTMLCanvasElement).height]))
+  assert(sizes.every(([w,h])=>w>0&&w<=240&&h>0&&h<=320),JSON.stringify(sizes))
+  const outside=await page.locator('#docThumbs button:visible').evaluateAll(list=>list.flatMap(b=>{
+    const r=b.getBoundingClientRect()
+    return r.width<44||r.height<44||r.left<0||r.right>innerWidth+1?[b.textContent+' '+Math.round(r.width)+'x'+Math.round(r.height)]:[]
+  }))
+  assert.deepEqual(outside,[])
+  await shot(page,'kucuk-resimler')
+
+  // Okunmamış sayfa yalnızca açık tercihle; tercih her açılışta sıfırlanır.
+  await page.click('#thumbNext')
+  await page.click('#thumbAll')
+  await page.click('#thumbNext')
+  await page.waitForSelector('#thumbList [data-page="12"] canvas')
+  await thumb(page,14)
+  await at(page,14)
+  await drawn(page)
+  assert.equal(await page.locator('#docThumbs').isVisible(),false)
+  assert.equal(await page.locator('#docThumbs canvas').count(),0)
+  assert.match(await preview(page),/kaldığın yer: sayfa 8/)
+  assert.equal((await record(page)).index,7)
+  await shot(page,'onizleme')
+
+  await thumbnails(page,2)
+  assert.equal(await page.getAttribute('#thumbRead','aria-pressed'),'true')
+  assert.deepEqual(await thumbNames(page),sheet(7,8,8))
+  await thumb(page,7)
+  await at(page,7)
+  await drawn(page)
+  assert.match(await preview(page),/kaldığın yer: sayfa 8/)
+  assert.equal((await record(page)).index,7)
+  await page.click('#docHome')
+  await at(page,8)
+  await drawn(page)
+  assert.equal(await preview(page),'')
+
+  // Önizlemedeyken kaldığın yerin küçük resmi de eski yere döndürür.
+  await thumbnails(page,2)
+  await thumb(page,7)
+  await at(page,7)
+  await drawn(page)
+  await thumbnails(page,2)
+  await thumb(page,8)
+  await at(page,8)
+  await drawn(page)
+  assert.equal(await preview(page),'')
+  assert.equal((await record(page)).index,7)
+  assert.equal(await mainPage(page),'8','önizleme kitap sayfasını taşıdı')
+  assert.deepEqual(commands,[],'önizleme müziği değiştirdi')
+
+  // Klavye: paneldeki oklar arkadaki sayfayı çevirmez, Escape menü düğmesine döndürür.
+  await fileMenu(page)
+  await page.focus('#docThumbsOpen')
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(()=>document.activeElement?.getAttribute('data-page')==='7')
+  await page.keyboard.press('ArrowLeft')
+  assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('data-page')),'6')
+  await page.focus('#thumbClose')
+  await page.keyboard.press('ArrowLeft')
+  assert.equal(await page.inputValue('#docNumber'),'8')
+  // Sekmeyle panelden çıkılsa da panel açıkken oklar arkadaki sayfayı çevirmez.
+  await page.keyboard.press('Shift+Tab')
+  assert.equal(await page.evaluate(()=>document.getElementById('docThumbs')!.contains(document.activeElement)),false,'odak panelden çıkmadı')
+  for(const key of ['ArrowLeft','ArrowRight'])await page.keyboard.press(key)
+  await page.focus('#docMenuButton')
+  for(const key of ['ArrowLeft','ArrowRight','ArrowLeft'])await page.keyboard.press(key)
+  assert.equal(await page.inputValue('#docNumber'),'8','açık panelin arkasında sayfa değişti')
+  assert.equal(await page.locator('#docThumbs').isVisible(),true)
+  assert.equal((await record(page)).index,7)
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('#docThumbs',{state:'hidden'})
+  assert.equal(await isOpen(page),true)
+  assert.equal(await focused(page),'docMenuButton')
+
+  // Panel açıkken «Buradan devam et» sınırı daraltır: eski görünümler kalmaz, yenisi yeni yerde biter.
+  await thumbnails(page,2)
+  await page.click('#thumbPrev')
+  await thumb(page,3)
+  await at(page,3)
+  await drawn(page)
+  await thumbnails(page,2)
+  await page.click('#docHere')
+  assert.equal(await page.locator('#docThumbs').isVisible(),false,'eski küçük resimler açık kaldı')
+  assert.equal(await page.locator('#docThumbs *').count(),0)
+  assert.equal(await preview(page),'')
+  assert.equal((await record(page)).index,2)
+  await thumbnails(page,3)
+  assert.deepEqual(await thumbNames(page),sheet(1,3,3))
+  assert.equal(await page.locator('#thumbNext').isVisible(),false)
+  await page.keyboard.press('Escape')
+
+  // Belge değişince panel kapanır ve boşalır.
+  await thumbnails(page,3)
+  await open(page,save('tek.pdf',pdf(1)))
+  await at(page,1)
+  await drawn(page)
+  assert.equal(await page.locator('#docThumbs').isVisible(),false)
+  assert.equal(await page.locator('#docThumbs *').count(),0)
+  await fileMenu(page)
+  assert.equal(await page.locator('#docThumbsOpen').isVisible(),false)
+},viewport)
+
+scenario('Android Geri, odak panel dışındayken de yalnızca küçük resimleri kapatır',async page=>{
+  await android(page,save('geri-kucuk.pdf',pdf(3)))
+  await shell(page,s=>s.view())
+  await drawn(page)
+  await claimed(page,true)
+  await thumbnails(page,1)
+  await page.focus('#docMenuButton')
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await page.inputValue('#docNumber'),'1')
+  await shell(page,s=>s.back())
+  await page.waitForSelector('#docThumbs',{state:'hidden'})
+  assert.equal(await isOpen(page),true)
+})

@@ -4,7 +4,7 @@ import {LIMITS} from './shelf-store.ts'
 import {fold,matcher} from './reader-text.ts'
 
 /** `formats.ts` ve `DocumentsPlugin.kt` ile aynı uzantılar. */
-export const FORMATS:ReadonlySet<string>=new Set(('pdf md markdown txt log csv tsv json xml html htm epub docx odt xlsx pptx cbz jpg jpeg png webp gif '+
+export const FORMATS:ReadonlySet<string>=new Set(('pdf md markdown txt log csv tsv json xml html htm epub fb2 docx odt rtf xlsx pptx cbz jpg jpeg png webp gif '+
   'js mjs cjs jsx ts tsx py java kt kts c h cpp hpp cc cs go rs rb php swift sh bat ps1 sql css scss less yaml yml toml ini cfg conf gradle lua dart r vue svelte tex rst').split(' '))
 export const FOLDER_LIMITS={supported:1000,examined:5000,file:LIMITS.file}
 export const TOO_LARGE='Dosya 80 MB sınırını aşıyor.'
